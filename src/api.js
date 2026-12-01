@@ -1,5 +1,6 @@
-const RAW_BASE = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
-const API_BASE = RAW_BASE ? `${RAW_BASE}/api` : "/api";
+const DEFAULT_API_ORIGIN = "https://bill-backend-three.vercel.app";
+const RAW_BASE = (import.meta.env.VITE_API_URL || DEFAULT_API_ORIGIN).trim().replace(/\/+$/, "");
+const API_BASE = `${RAW_BASE}/api`;
 
 async function req(path, options = {}) {
   const res = await fetch(`${API_BASE}${path}`, {
