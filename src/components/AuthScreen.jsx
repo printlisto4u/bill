@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Smartphone, Globe } from "lucide-react";
+import { Smartphone, Building2, Globe } from "lucide-react";
 import { api, setTokens } from "../api.js";
 
 export default function AuthScreen({ onAuthenticated }) {
   const { t, i18n } = useTranslation();
+  const [mode, setMode] = useState("signup"); // signup | login
   const [phone, setPhone] = useState("");
   const [shopName, setShopName] = useState("");
   const [loading, setLoading] = useState(false);
@@ -16,14 +17,15 @@ export default function AuthScreen({ onAuthenticated }) {
     localStorage.setItem("dukaanbill_lang", next);
   };
 
-  const handleLogin = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
       const res = await api.login({
+        mode,
         phone,
-        shopName: shopName.trim() || undefined,
+        shopName: mode === "signup" ? shopName.trim() : undefined,
         language: i18n.language === "hi" ? "hi" : "en",
       });
       setTokens({ accessToken: res.accessToken, refreshToken: res.refreshToken });
@@ -46,14 +48,57 @@ export default function AuthScreen({ onAuthenticated }) {
           </button>
         </div>
 
-        <h1 className="auth-title">{t("auth.title")}</h1>
+        <div className="subtab-bar" style={{ marginTop: 16 }}>
+          <button
+            type="button"
+            className={`subtab-btn ${mode === "signup" ? "active" : ""}`}
+            style={{ flex: 1 }}
+            onClick={() => {
+              setMode("signup");
+              setError("");
+            }}
+          >
+            {t("auth.signupTab")}
+          </button>
+          <button
+            type="button"
+            className={`subtab-btn ${mode === "login" ? "active" : ""}`}
+            style={{ flex: 1 }}
+            onClick={() => {
+              setMode("login");
+              setError("");
+            }}
+          >
+            {t("auth.loginTab")}
+          </button>
+        </div>
+
+        <h1 className="auth-title">
+          {mode === "signup" ? t("auth.signupTitle") : t("auth.title")}
+        </h1>
         <p className="auth-sub">{t("auth.subtitle")}</p>
 
         {error && <div className="alert-error">{error}</div>}
 
-        <form onSubmit={handleLogin} className="stack-md">
+        <form onSubmit={handleSubmit} className="stack-md">
+          {mode === "signup" && (
+            <label className="field">
+              <span>{t("auth.companyNameLabel")} *</span>
+              <div className="input-icon">
+                <Building2 size={18} />
+                <input
+                  type="text"
+                  required
+                  placeholder={t("auth.companyNamePlaceholder")}
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                />
+              </div>
+            </label>
+          )}
+
           <label className="field">
-            <span>{t("auth.phoneLabel")}</span>
+            <span>{t("auth.phoneLabel")} *</span>
             <div className="input-icon">
               <Smartphone size={18} />
               <input
@@ -68,18 +113,20 @@ export default function AuthScreen({ onAuthenticated }) {
             </div>
           </label>
 
-          <label className="field">
-            <span>{t("auth.shopNameLabel")}</span>
-            <input
-              type="text"
-              placeholder={t("auth.shopNamePlaceholder")}
-              value={shopName}
-              onChange={(e) => setShopName(e.target.value)}
-            />
-          </label>
-
-          <button type="submit" className="btn-primary-lg" disabled={loading || phone.length < 10}>
-            {loading ? t("common.loading") : t("auth.loginBtn")}
+          <button
+            type="submit"
+            className="btn-primary-lg"
+            disabled={
+              loading ||
+              phone.length < 10 ||
+              (mode === "signup" && !shopName.trim())
+            }
+          >
+            {loading
+              ? t("common.loading")
+              : mode === "signup"
+              ? t("auth.signupBtn")
+              : t("auth.loginBtn")}
           </button>
         </form>
       </div>

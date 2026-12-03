@@ -29,12 +29,16 @@
     "defaultBadge": "डिफ़ॉल्ट"
   },
   "auth": {
+    "signupTab": "नया खाता (Sign Up)",
+    "loginTab": "लॉगिन (Login)",
+    "signupTitle": "अपनी दुकान का खाता बनाएं",
     "title": "मोबाइल नंबर से लॉगिन करें",
     "subtitle": "आपकी दुकान के लिए आसान बिलिंग",
+    "companyNameLabel": "कंपनी / दुकान का नाम",
+    "companyNamePlaceholder": "जैसे शर्मा स्टेशनरी",
     "phoneLabel": "10 अंकों का मोबाइल नंबर",
     "phonePlaceholder": "जैसे 9876543210",
-    "shopNameLabel": "दुकान का नाम (नए खाते के लिए)",
-    "shopNamePlaceholder": "जैसे शर्मा स्टेशनरी",
+    "signupBtn": "खाता बनाएं और बिलिंग शुरू करें",
     "loginBtn": "लॉगिन करें और बिलिंग शुरू करें",
     "logout": "लॉगआउट"
   },

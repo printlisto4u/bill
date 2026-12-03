@@ -29,12 +29,16 @@
     "defaultBadge": "Default"
   },
   "auth": {
+    "signupTab": "Sign Up (New Shop)",
+    "loginTab": "Login",
+    "signupTitle": "Create Your Shop Account",
     "title": "Login with Mobile Number",
     "subtitle": "Fast, simple billing for your shop",
+    "companyNameLabel": "Company / Shop Name",
+    "companyNamePlaceholder": "e.g. Sharma Stationery",
     "phoneLabel": "10-digit Mobile Number",
     "phonePlaceholder": "e.g. 9876543210",
-    "shopNameLabel": "Shop Name (for new account)",
-    "shopNamePlaceholder": "e.g. Sharma Stationery",
+    "signupBtn": "Sign Up & Start Billing",
     "loginBtn": "Login & Start Billing",
     "logout": "Logout"
   },
