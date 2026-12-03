@@ -950,13 +950,23 @@ html, body {
   }
 }
 
-/* Sticky Live Preview with Internal Scroll on Desktop */
+/* Sticky Independent Scroll for Left Form, Right Preview, and Sidebar on Desktop */
 @media (min-width: 861px) {
+  .app-sidebar {
+    position: sticky;
+    top: 60px;
+    height: calc(100vh - 60px);
+    overflow-y: auto;
+  }
+  .billing-grid > .card,
+  .billing-form,
+  .billing-preview {
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    padding-right: 6px;
+  }
   .billing-preview {
     position: sticky;
     top: 72px;
-    max-height: calc(100vh - 92px);
-    overflow-y: auto;
-    padding-right: 4px;
   }
 }
