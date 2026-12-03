@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Trash2, Edit2 } from "lucide-react";
 import { api } from "../api.js";
+import PaginationBar from "./PaginationBar.jsx";
 
 const blank = () => ({ name: "", phone: "", address: "", gstin: "", state: "" });
 
@@ -10,14 +11,23 @@ export default function CustomersTab({ customers, userRole, onReload }) {
   const [form, setForm] = useState(blank());
   const [editId, setEditId] = useState(null);
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [selectedIds, setSelectedIds] = useState([]);
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const filtered = customers.filter((c) => {
+  const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return true;
-    return c.name.toLowerCase().includes(s) || (c.phone || "").includes(s);
-  });
+    if (!s) return customers;
+    return customers.filter(
+      (c) => c.name.toLowerCase().includes(s) || (c.phone || "").includes(s)
+    );
+  }, [customers, q]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * limit, safePage * limit);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -44,6 +54,18 @@ export default function CustomersTab({ customers, userRole, onReload }) {
     if (!confirm("Delete this customer?")) return;
     try {
       await api.deleteCustomer(id);
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
+      await onReload();
+    } catch (e2) {
+      setErr(e2.message);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!selectedIds.length || !confirm(`Delete ${selectedIds.length} selected customers?`)) return;
+    try {
+      await api.bulkDeleteCustomers(selectedIds);
+      setSelectedIds([]);
       await onReload();
     } catch (e2) {
       setErr(e2.message);
@@ -106,25 +128,68 @@ export default function CustomersTab({ customers, userRole, onReload }) {
       </form>
 
       <div className="card stack-md">
-        <div className="row-between">
+        <div className="row-between" style={{ flexWrap: "wrap" }}>
           <h3>{t("customers.title")} ({filtered.length})</h3>
           <input
             className="search-sm"
             placeholder={t("common.search")}
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
           />
         </div>
-        {filtered.length === 0 ? (
+
+        {userRole === "owner" && paged.length > 0 && (
+          <div className="bulk-bar">
+            <label className="check-row-sm">
+              <input
+                type="checkbox"
+                checked={paged.length > 0 && paged.every((c) => selectedIds.includes(c._id))}
+                onChange={(e) =>
+                  setSelectedIds(e.target.checked ? paged.map((c) => c._id) : [])
+                }
+              />
+              <span>Select Page ({selectedIds.length} selected)</span>
+            </label>
+            {selectedIds.length > 0 && (
+              <button type="button" className="btn-danger-sm" onClick={handleBulkDelete}>
+                <Trash2 size={14} /> Delete Selected ({selectedIds.length})
+              </button>
+            )}
+          </div>
+        )}
+
+        {paged.length === 0 ? (
           <div className="empty-state">{t("customers.empty")}</div>
         ) : (
           <div className="list-cards">
-            {filtered.map((c) => (
-              <div key={c._id} className="bill-list-row">
-                <div>
-                  <b>{c.name}</b>
-                  <div className="muted">
-                    {c.phone || "No phone"} {c.address ? `• ${c.address}` : ""}
+            {paged.map((c) => (
+              <div
+                key={c._id}
+                className={`bill-list-row ${selectedIds.includes(c._id) ? "selected-row" : ""}`}
+              >
+                <div className="row-gap">
+                  {userRole === "owner" && (
+                    <input
+                      type="checkbox"
+                      className="row-check"
+                      checked={selectedIds.includes(c._id)}
+                      onChange={() =>
+                        setSelectedIds((prev) =>
+                          prev.includes(c._id)
+                            ? prev.filter((x) => x !== c._id)
+                            : [...prev, c._id]
+                        )
+                      }
+                    />
+                  )}
+                  <div>
+                    <b>{c.name}</b>
+                    <div className="muted">
+                      {c.phone || "No phone"} {c.address ? `• ${c.address}` : ""}
+                    </div>
                   </div>
                 </div>
                 <div className="row-gap">
@@ -158,6 +223,18 @@ export default function CustomersTab({ customers, userRole, onReload }) {
             ))}
           </div>
         )}
+
+        <PaginationBar
+          page={safePage}
+          totalPages={totalPages}
+          total={filtered.length}
+          limit={limit}
+          onPageChange={setPage}
+          onLimitChange={(l) => {
+            setLimit(l);
+            setPage(1);
+          }}
+        />
       </div>
     </div>
   );

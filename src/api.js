@@ -88,17 +88,29 @@ export const api = {
 
   // Customers
   listCustomers: (q = "") => req(`/customers${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  listCustomersPaged: (params = {}) => {
+    const qs = new URLSearchParams({ paginated: "true", ...params }).toString();
+    return req(`/customers?${qs}`);
+  },
   createCustomer: (payload) => req("/customers", { method: "POST", body: JSON.stringify(payload) }),
   updateCustomer: (id, payload) =>
     req(`/customers/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteCustomer: (id) => req(`/customers/${id}`, { method: "DELETE" }),
+  bulkDeleteCustomers: (ids) =>
+    req("/customers/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) }),
 
   // Products
   listProducts: (q = "") => req(`/products${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  listProductsPaged: (params = {}) => {
+    const qs = new URLSearchParams({ paginated: "true", ...params }).toString();
+    return req(`/products?${qs}`);
+  },
   createProduct: (payload) => req("/products", { method: "POST", body: JSON.stringify(payload) }),
   updateProduct: (id, payload) =>
     req(`/products/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteProduct: (id) => req(`/products/${id}`, { method: "DELETE" }),
+  bulkDeleteProducts: (ids) =>
+    req("/products/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) }),
   importProductsFile: (file) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -108,6 +120,13 @@ export const api = {
 
   // Invoices
   listInvoices: () => req("/invoices"),
+  listInvoicesPaged: (params = {}) => {
+    const clean = { paginated: "true" };
+    for (const [k, v] of Object.entries(params)) {
+      if (v !== undefined && v !== null && v !== "") clean[k] = String(v);
+    }
+    return req(`/invoices?${new URLSearchParams(clean).toString()}`);
+  },
   getInvoice: (id) => req(`/invoices/${id}`),
   createInvoice: (payload) => req("/invoices", { method: "POST", body: JSON.stringify(payload) }),
   updateInvoice: (id, payload) =>
@@ -115,6 +134,8 @@ export const api = {
   finalizeInvoice: (id) => req(`/invoices/${id}/finalize`, { method: "POST" }),
   cancelInvoice: (id) => req(`/invoices/${id}/cancel`, { method: "POST" }),
   deleteInvoice: (id) => req(`/invoices/${id}`, { method: "DELETE" }),
+  bulkDeleteInvoices: (ids) =>
+    req("/invoices/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) }),
 
   // Copy My Bill / Templates
   uploadTemplateFile: (file) => {

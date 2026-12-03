@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Upload, Download, Trash2, Edit2 } from "lucide-react";
 import { api } from "../api.js";
 import { formatINR, fromPaise, toPaise } from "../utils/money.js";
+import PaginationBar from "./PaginationBar.jsx";
 
 const blank = () => ({
   name: "",
@@ -21,20 +22,36 @@ export default function ProductsTab({ products, userRole, onReload }) {
   const [form, setForm] = useState(blank());
   const [editId, setEditId] = useState(null);
   const [q, setQ] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [selectedIds, setSelectedIds] = useState([]);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [importRes, setImportRes] = useState(null);
   const fileRef = useRef(null);
 
-  const filtered = products.filter((p) => {
+  const categories = useMemo(
+    () => Array.from(new Set(products.map((p) => p.category || "General"))).sort(),
+    [products]
+  );
+
+  const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
-    if (!s) return true;
-    return (
-      p.name.toLowerCase().includes(s) ||
-      (p.nameHindi || "").toLowerCase().includes(s) ||
-      (p.code || "").toLowerCase().includes(s)
-    );
-  });
+    return products.filter((p) => {
+      if (categoryFilter !== "all" && (p.category || "General") !== categoryFilter) return false;
+      if (!s) return true;
+      return (
+        p.name.toLowerCase().includes(s) ||
+        (p.nameHindi || "").toLowerCase().includes(s) ||
+        (p.code || "").toLowerCase().includes(s)
+      );
+    });
+  }, [products, q, categoryFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * limit, safePage * limit);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -88,6 +105,18 @@ export default function ProductsTab({ products, userRole, onReload }) {
     if (!confirm("Delete this item?")) return;
     try {
       await api.deleteProduct(id);
+      setSelectedIds((prev) => prev.filter((x) => x !== id));
+      await onReload();
+    } catch (e2) {
+      setErr(e2.message);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!selectedIds.length || !confirm(`Delete ${selectedIds.length} selected items?`)) return;
+    try {
+      await api.bulkDeleteProducts(selectedIds);
+      setSelectedIds([]);
       await onReload();
     } catch (e2) {
       setErr(e2.message);
@@ -233,28 +262,87 @@ export default function ProductsTab({ products, userRole, onReload }) {
       </div>
 
       <div className="card stack-md">
-        <div className="row-between">
+        <div className="row-between" style={{ flexWrap: "wrap" }}>
           <h3>
             {t("products.title")} ({filtered.length})
           </h3>
-          <input
-            className="search-sm"
-            placeholder={t("common.search")}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
+          <div className="row-gap" style={{ flexWrap: "wrap" }}>
+            <select
+              className="filter-select"
+              value={categoryFilter}
+              onChange={(e) => {
+                setCategoryFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="all">All Categories</option>
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <input
+              className="search-sm"
+              placeholder={t("common.search")}
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
         </div>
 
-        {filtered.length === 0 ? (
+        {userRole === "owner" && paged.length > 0 && (
+          <div className="bulk-bar">
+            <label className="check-row-sm">
+              <input
+                type="checkbox"
+                checked={paged.length > 0 && paged.every((p) => selectedIds.includes(p._id))}
+                onChange={(e) =>
+                  setSelectedIds(e.target.checked ? paged.map((p) => p._id) : [])
+                }
+              />
+              <span>Select Page ({selectedIds.length} selected)</span>
+            </label>
+            {selectedIds.length > 0 && (
+              <button type="button" className="btn-danger-sm" onClick={handleBulkDelete}>
+                <Trash2 size={14} /> Delete Selected ({selectedIds.length})
+              </button>
+            )}
+          </div>
+        )}
+
+        {paged.length === 0 ? (
           <div className="empty-state">{t("products.empty")}</div>
         ) : (
           <div className="list-cards">
-            {filtered.map((p) => (
-              <div key={p._id} className="bill-list-row">
-                <div>
-                  <b>{p.name}</b> {p.nameHindi && <span className="muted">({p.nameHindi})</span>}
-                  <div className="muted">
-                    {formatINR(p.rate)} / {p.unit} • GST {p.gstPercent}%
+            {paged.map((p) => (
+              <div
+                key={p._id}
+                className={`bill-list-row ${selectedIds.includes(p._id) ? "selected-row" : ""}`}
+              >
+                <div className="row-gap">
+                  {userRole === "owner" && (
+                    <input
+                      type="checkbox"
+                      className="row-check"
+                      checked={selectedIds.includes(p._id)}
+                      onChange={() =>
+                        setSelectedIds((prev) =>
+                          prev.includes(p._id)
+                            ? prev.filter((x) => x !== p._id)
+                            : [...prev, p._id]
+                        )
+                      }
+                    />
+                  )}
+                  <div>
+                    <b>{p.name}</b> {p.nameHindi && <span className="muted">({p.nameHindi})</span>}
+                    <div className="muted">
+                      {formatINR(p.rate)} / {p.unit} • GST {p.gstPercent}% • {p.category || "General"}
+                    </div>
                   </div>
                 </div>
                 <div className="row-gap">
@@ -292,6 +380,18 @@ export default function ProductsTab({ products, userRole, onReload }) {
             ))}
           </div>
         )}
+
+        <PaginationBar
+          page={safePage}
+          totalPages={totalPages}
+          total={filtered.length}
+          limit={limit}
+          onPageChange={setPage}
+          onLimitChange={(l) => {
+            setLimit(l);
+            setPage(1);
+          }}
+        />
       </div>
     </div>
   );

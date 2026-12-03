@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Plus, Printer, Download, Lock, XCircle, Trash2, CheckCircle2 } from "lucide-react";
 import BillPreview from "./BillPreview.jsx";
 import OverlayBillPreview from "./OverlayBillPreview.jsx";
+import BillsListPanel from "./BillsListPanel.jsx";
 import { api } from "../api.js";
 import { downloadDocumentPdf } from "../pdfExport.js";
 import { computeInvoicePaise, fmtDateIN, formatINR, fromPaise, toPaise } from "../utils/money.js";
@@ -659,47 +660,11 @@ export default function BillingTab({
           </div>
         </div>
       ) : (
-        <div className="card stack-md">
-          {invoices.length === 0 ? (
-            <div className="empty-state">{t("billing.noBills")}</div>
-          ) : (
-            <div className="list-cards">
-              {invoices.map((inv) => (
-                <div key={inv._id} className="bill-list-row" onClick={() => loadInvoice(inv)}>
-                  <div>
-                    <div className="row-gap">
-                      <b>{inv.invoiceNumber}</b>
-                      <span className={`badge badge-${inv.status}`}>{inv.status}</span>
-                    </div>
-                    <div className="muted">
-                      {inv.customerSnapshot?.name || "Walk-in"} • {fmtDateIN(inv.date)}
-                    </div>
-                  </div>
-                  <div className="row-gap">
-                    <div style={{ textAlign: "right" }}>
-                      <b>{formatINR(inv.total)}</b>
-                      {inv.balance > 0 && (
-                        <div className="muted">Baaki: {formatINR(inv.balance)}</div>
-                      )}
-                    </div>
-                    {userRole === "owner" && !inv.isFinalized && (
-                      <button
-                        type="button"
-                        className="btn-icon-danger"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteInvoice(inv._id);
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <BillsListPanel
+          userRole={userRole}
+          onSelectInvoice={loadInvoice}
+          onReloadParent={onReloadAll}
+        />
       )}
     </div>
   );
