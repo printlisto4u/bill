@@ -29,6 +29,7 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
       signatureUrl: shop?.billSettings?.signatureUrl || "",
       stampUrl: shop?.billSettings?.stampUrl || "",
       accentColor: shop?.billSettings?.accentColor || "#0f766e",
+      secondaryColor: shop?.billSettings?.secondaryColor || "#e0f2fe",
       fontSize: shop?.billSettings?.fontSize || "md",
       paperSize: shop?.billSettings?.paperSize || "A4",
       printLanguage: shop?.billSettings?.printLanguage || "both",
@@ -189,14 +190,24 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
           </label>
         </div>
 
-        <label className="field">
-          <span>Accent Color</span>
-          <input
-            type="color"
-            value={form.billSettings.accentColor}
-            onChange={(e) => updSettings({ accentColor: e.target.value })}
-          />
-        </label>
+        <div className="row-2">
+          <label className="field">
+            <span>Accent Color</span>
+            <input
+              type="color"
+              value={form.billSettings.accentColor}
+              onChange={(e) => updSettings({ accentColor: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>Highlight / Secondary Color</span>
+            <input
+              type="color"
+              value={form.billSettings.secondaryColor}
+              onChange={(e) => updSettings({ secondaryColor: e.target.value })}
+            />
+          </label>
+        </div>
 
         <div>
           <div className="field-lbl">{t("settings.columns")}</div>
@@ -222,6 +233,60 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
             placeholder="shop@upi"
           />
         </label>
+
+        <div className="section-box">
+          <b>Bank Details</b>
+          <div className="row-2">
+            <label className="field">
+              <small>Beneficiary Name</small>
+              <input
+                placeholder="GLAM SUGGA ENTERPRISES"
+                value={form.billSettings.bank?.beneficiary || ""}
+                onChange={(e) =>
+                  updSettings({
+                    bank: { ...(form.billSettings.bank || {}), beneficiary: e.target.value },
+                  })
+                }
+              />
+            </label>
+            <label className="field">
+              <small>Bank Name</small>
+              <input
+                placeholder="ICICI Bank"
+                value={form.billSettings.bank?.bankName || ""}
+                onChange={(e) =>
+                  updSettings({
+                    bank: { ...(form.billSettings.bank || {}), bankName: e.target.value },
+                  })
+                }
+              />
+            </label>
+            <label className="field">
+              <small>Account Number</small>
+              <input
+                placeholder="634905500601"
+                value={form.billSettings.bank?.accountNumber || ""}
+                onChange={(e) =>
+                  updSettings({
+                    bank: { ...(form.billSettings.bank || {}), accountNumber: e.target.value },
+                  })
+                }
+              />
+            </label>
+            <label className="field">
+              <small>IFSC Code</small>
+              <input
+                placeholder="ICIC0006349"
+                value={form.billSettings.bank?.ifsc || ""}
+                onChange={(e) =>
+                  updSettings({
+                    bank: { ...(form.billSettings.bank || {}), ifsc: e.target.value.toUpperCase() },
+                  })
+                }
+              />
+            </label>
+          </div>
+        </div>
 
         <div className="row-2">
           <label className="field">
