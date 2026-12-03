@@ -426,6 +426,11 @@ export default function BillingTab({
               )}
 
               <div className="items-stack">
+                <datalist id="bill-unit-suggestions">
+                  {["Nos", "Pcs", "Kg", "Gm", "Ltr", "Box", "Ream", "Set", "Meter", "Packet", "Dozen", "Bottle", "Sheet", "Roll", "Sq.Ft"].map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
                 {items.map((it) => (
                   <div key={it._key} className="item-card">
                     <div className="row-between">
@@ -456,6 +461,17 @@ export default function BillingTab({
                           disabled={isLocked}
                           value={it.qty}
                           onChange={(e) => updItem(it._key, "qty", e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        <small>{t("products.unit")}</small>
+                        <input
+                          type="text"
+                          list="bill-unit-suggestions"
+                          disabled={isLocked}
+                          placeholder="Nos"
+                          value={it.unit}
+                          onChange={(e) => updItem(it._key, "unit", e.target.value)}
                         />
                       </label>
                       <label>

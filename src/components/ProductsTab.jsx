@@ -129,13 +129,18 @@ export default function ProductsTab({ products, userRole, onReload }) {
             </label>
             <label className="field">
               <span>{t("products.unit")}</span>
-              <select value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>
-                {["Nos", "Pcs", "Kg", "Gm", "Ltr", "Box", "Ream", "Set", "Meter"].map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
+              <input
+                type="text"
+                list="unit-suggestions"
+                placeholder="e.g. Nos, Kg, Packet, Dozen"
+                value={form.unit}
+                onChange={(e) => setForm({ ...form, unit: e.target.value })}
+              />
+              <datalist id="unit-suggestions">
+                {["Nos", "Pcs", "Kg", "Gm", "Ltr", "Box", "Ream", "Set", "Meter", "Packet", "Dozen", "Bottle", "Sheet", "Roll", "Sq.Ft"].map((u) => (
+                  <option key={u} value={u} />
                 ))}
-              </select>
+              </datalist>
             </label>
           </div>
           <div className="row-2">
