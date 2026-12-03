@@ -64,6 +64,12 @@ export default function BillPreview({ shop, invoice, calc }) {
     return en;
   };
 
+  const colLbl = (key, en, hi) => settings.columnLabels?.[key]?.trim() || label(en, hi);
+  const fldLbl = (key, en, hi) => settings.fieldLabels?.[key]?.trim() || label(en, hi);
+  const customFields = (
+    invoice?.customFields?.length ? invoice.customFields : settings.customFields || []
+  ).filter((f) => f && f.key?.trim());
+
   const logoSrc = resolveAssetUrl(settings.logoUrl);
   const sigSrc = resolveAssetUrl(settings.signatureUrl);
   const stampSrc = resolveAssetUrl(settings.stampUrl);
@@ -111,14 +117,14 @@ export default function BillPreview({ shop, invoice, calc }) {
               {docTitle}
             </div>
             <div>
-              <b>{label("Bill No", "बिल नं.")}:</b> {invoice?.invoiceNumber || "DRAFT"}
+              <b>{fldLbl("billNo", "Bill No", "बिल नं.")}:</b> {invoice?.invoiceNumber || "DRAFT"}
             </div>
             <div>
-              <b>{label("Date", "दिनांक")}:</b> {fmtDateIN(invoice?.date || new Date())}
+              <b>{fldLbl("date", "Date", "दिनांक")}:</b> {fmtDateIN(invoice?.date || new Date())}
             </div>
             {invoice?.dueDate && (
               <div>
-                <b>{label("Due Date", "देय तिथि")}:</b> {fmtDateIN(invoice.dueDate)}
+                <b>{fldLbl("dueDate", "Due Date", "देय तिथि")}:</b> {fmtDateIN(invoice.dueDate)}
               </div>
             )}
           </div>
@@ -126,19 +132,19 @@ export default function BillPreview({ shop, invoice, calc }) {
 
         {settings.headerText && <div className="bill-custom-note">{settings.headerText}</div>}
 
-        {/* Customer Box */}
+        {/* Customer Box & Dynamic Key-Value Fields */}
         <div className="bill-customer-box" style={{ background: secondary }}>
           <div>
-            <b>{label("Customer", "ग्राहक")}:</b> {cust.name || "Walk-in Customer"}
+            <b>{fldLbl("customer", "Customer", "ग्राहक")}:</b> {cust.name || "Walk-in Customer"}
           </div>
           {cust.phone && (
             <div>
-              <b>{label("Mobile", "मोबाइल")}:</b> {cust.phone}
+              <b>{fldLbl("mobile", "Mobile", "मोबाइल")}:</b> {cust.phone}
             </div>
           )}
           {cust.address && (
             <div>
-              <b>{label("Address", "पता")}:</b> {cust.address}
+              <b>{fldLbl("address", "Address", "पता")}:</b> {cust.address}
             </div>
           )}
           {cust.gstin && (
@@ -146,21 +152,26 @@ export default function BillPreview({ shop, invoice, calc }) {
               <b>GSTIN:</b> {cust.gstin}
             </div>
           )}
+          {customFields.map((cf, idx) => (
+            <div key={idx}>
+              <b>{cf.key}:</b> {cf.value}
+            </div>
+          ))}
         </div>
 
         {/* Items Table */}
         <table className="bill-table">
           <thead>
             <tr style={{ background: accent, color: "#fff" }}>
-              <th>#</th>
-              <th>{label("Item", "सामान")}</th>
-              {cols.hsn && <th>HSN</th>}
-              <th>{label("Qty", "मात्रा")}</th>
-              {cols.unit && <th>{label("Unit", "इकाई")}</th>}
-              <th>{label("Rate", "दर")}</th>
-              {cols.discount && <th>{label("Disc%", "छूट%")}</th>}
-              {showGst && cols.gst && <th>GST%</th>}
-              <th className="num">{label("Amount", "राशि")}</th>
+              <th>{colLbl("sno", "#", "#")}</th>
+              <th>{colLbl("item", "Item", "सामान")}</th>
+              {cols.hsn && <th>{colLbl("hsn", "HSN", "HSN")}</th>}
+              <th>{colLbl("qty", "Qty", "मात्रा")}</th>
+              {cols.unit && <th>{colLbl("unit", "Unit", "इकाई")}</th>}
+              <th>{colLbl("rate", "Rate", "दर")}</th>
+              {cols.discount && <th>{colLbl("discount", "Disc%", "छूट%")}</th>}
+              {showGst && cols.gst && <th>{colLbl("gst", "GST%", "GST%")}</th>}
+              <th className="num">{colLbl("amount", "Amount", "राशि")}</th>
             </tr>
           </thead>
           <tbody>
@@ -196,7 +207,7 @@ export default function BillPreview({ shop, invoice, calc }) {
         {/* Totals & Words */}
         <div className="bill-summary-grid">
           <div className="bill-words-box">
-            <div className="bill-words-lbl">{label("Amount in Words", "शब्दों में राशि")}:</div>
+            <div className="bill-words-lbl">{fldLbl("amountInWords", "Amount in Words", "शब्दों में राशि")}:</div>
             {printLang !== "hi" && <div>{toWordsEnglish(total)}</div>}
             {printLang !== "en" && <div>{toWordsHindi(total)}</div>}
             {invoice?.notes && (
@@ -208,7 +219,7 @@ export default function BillPreview({ shop, invoice, calc }) {
 
           <div className="bill-totals-box">
             <div className="tot-row">
-              <span>{label("Subtotal", "उप-योग")}</span>
+              <span>{fldLbl("subtotal", "Subtotal", "उप-योग")}</span>
               <span>{formatINR(subtotal)}</span>
             </div>
             {showGst && tax.cgst > 0 && (
@@ -230,18 +241,18 @@ export default function BillPreview({ shop, invoice, calc }) {
               </div>
             )}
             <div className="tot-row grand" style={{ background: secondary, borderColor: accent }}>
-              <span>{label("Grand Total", "कुल राशि")}</span>
+              <span>{fldLbl("grandTotal", "Grand Total", "कुल राशि")}</span>
               <span>{formatINR(total)}</span>
             </div>
             {paid > 0 && (
               <div className="tot-row">
-                <span>{label("Paid (Jama)", "जमा")}</span>
+                <span>{fldLbl("paid", "Paid (Jama)", "जमा")}</span>
                 <span>{formatINR(paid)}</span>
               </div>
             )}
             {balance > 0 && (
               <div className="tot-row bal">
-                <span>{label("Balance (Baaki)", "बाकी")}</span>
+                <span>{fldLbl("balance", "Balance (Baaki)", "बाकी")}</span>
                 <span>{formatINR(balance)}</span>
               </div>
             )}
@@ -253,7 +264,7 @@ export default function BillPreview({ shop, invoice, calc }) {
           <div className="bill-terms">
             {settings.terms?.length > 0 && (
               <>
-                <div className="bill-sec-title">{label("Terms & Conditions", "नियम व शर्तें")}</div>
+                <div className="bill-sec-title">{fldLbl("terms", "Terms & Conditions", "नियम व शर्तें")}</div>
                 {settings.terms.map((line, i) => (
                   <div key={i}>{line}</div>
                 ))}
@@ -281,7 +292,7 @@ export default function BillPreview({ shop, invoice, calc }) {
             {settings.showSignature && sigSrc && (
               <img src={sigSrc} alt="Signature" className="bill-sig" />
             )}
-            <div className="sign-line">{label("Authorised Signatory", "हस्ताक्षर")}</div>
+            <div className="sign-line">{fldLbl("signatory", "Authorised Signatory", "हस्ताक्षर")}</div>
           </div>
         </div>
 

@@ -41,6 +41,9 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
       terms: shop?.billSettings?.terms || [],
       bank: shop?.billSettings?.bank || {},
       columns: shop?.billSettings?.columns || { hsn: true, discount: false, gst: true, unit: true },
+      columnLabels: shop?.billSettings?.columnLabels || {},
+      fieldLabels: shop?.billSettings?.fieldLabels || {},
+      customFields: shop?.billSettings?.customFields || [],
     },
   });
   const [saving, setSaving] = useState(false);
@@ -56,6 +59,30 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
 
   const updCol = (k, val) =>
     updSettings({ columns: { ...form.billSettings.columns, [k]: val } });
+
+  const updColLabel = (k, val) =>
+    updSettings({ columnLabels: { ...(form.billSettings.columnLabels || {}), [k]: val } });
+
+  const updFieldLabel = (k, val) =>
+    updSettings({ fieldLabels: { ...(form.billSettings.fieldLabels || {}), [k]: val } });
+
+  const updCustomField = (idx, keyOrVal, val) => {
+    const next = [...(form.billSettings.customFields || [])];
+    next[idx] = { ...next[idx], [keyOrVal]: val };
+    updSettings({ customFields: next });
+  };
+
+  const addCustomField = () => {
+    updSettings({
+      customFields: [...(form.billSettings.customFields || []), { key: "", value: "" }],
+    });
+  };
+
+  const removeCustomField = (idx) => {
+    updSettings({
+      customFields: (form.billSettings.customFields || []).filter((_, i) => i !== idx),
+    });
+  };
 
   const uploadImg = async (field, file) => {
     if (!file) return;
@@ -230,6 +257,91 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
             onChange={(e) => updSettings({ terms: e.target.value.split("\n") })}
           />
         </label>
+
+        <hr />
+
+        <div className="section-box">
+          <b>Dynamic Table Column Headers</b>
+          <div className="row-2">
+            {[
+              ["sno", "S.No (#)"],
+              ["item", "Item"],
+              ["hsn", "HSN"],
+              ["qty", "Qty"],
+              ["unit", "Unit"],
+              ["rate", "Rate"],
+              ["discount", "Disc %"],
+              ["gst", "GST %"],
+              ["amount", "Amount"],
+            ].map(([k, placeholder]) => (
+              <label key={k} className="field">
+                <small>{placeholder}</small>
+                <input
+                  placeholder={placeholder}
+                  value={form.billSettings.columnLabels?.[k] || ""}
+                  onChange={(e) => updColLabel(k, e.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="section-box">
+          <b>Dynamic Key-Value Labels</b>
+          <div className="row-2">
+            {[
+              ["billNo", "Bill No"],
+              ["date", "Date"],
+              ["customer", "Customer"],
+              ["mobile", "Mobile"],
+              ["address", "Address"],
+              ["subtotal", "Subtotal"],
+              ["grandTotal", "Grand Total"],
+              ["paid", "Paid (Jama)"],
+              ["balance", "Balance (Baaki)"],
+              ["signatory", "Authorised Signatory"],
+            ].map(([k, placeholder]) => (
+              <label key={k} className="field">
+                <small>{placeholder}</small>
+                <input
+                  placeholder={placeholder}
+                  value={form.billSettings.fieldLabels?.[k] || ""}
+                  onChange={(e) => updFieldLabel(k, e.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="section-box">
+          <div className="row-between">
+            <b>Custom Key-Value Fields (e.g. Vehicle No, FSSAI, PO No)</b>
+            <button type="button" className="btn-secondary-sm" onClick={addCustomField}>
+              + Add Key-Value
+            </button>
+          </div>
+          {(form.billSettings.customFields || []).map((cf, idx) => (
+            <div key={idx} className="row-gap">
+              <input
+                placeholder="Key (e.g. Vehicle No)"
+                value={cf.key}
+                onChange={(e) => updCustomField(idx, "key", e.target.value)}
+              />
+              <input
+                placeholder="Default Value"
+                value={cf.value}
+                onChange={(e) => updCustomField(idx, "value", e.target.value)}
+              />
+              <button
+                type="button"
+                className="btn-icon-danger"
+                onClick={() => removeCustomField(idx)}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+        </div>
 
         <button type="submit" className="btn-primary-lg" disabled={saving}>
           {saving ? t("common.loading") : t("settings.save")}

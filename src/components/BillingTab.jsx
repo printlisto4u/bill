@@ -46,6 +46,9 @@ export default function BillingTab({
   const [items, setItems] = useState([]);
   const [paidRupees, setPaidRupees] = useState("");
   const [notes, setNotes] = useState("");
+  const [customFields, setCustomFields] = useState(
+    () => (shop?.billSettings?.customFields || []).map((f) => ({ ...f }))
+  );
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -137,6 +140,7 @@ export default function BillingTab({
     setItems([]);
     setPaidRupees("");
     setNotes("");
+    setCustomFields((shop?.billSettings?.customFields || []).map((f) => ({ ...f })));
     setErr("");
   };
 
@@ -202,6 +206,7 @@ export default function BillingTab({
           : { name: walkInName.trim() || "Walk-in Customer" },
         items: finalItems,
         paid: toPaise(paidRupees || 0),
+        customFields: customFields.filter((f) => f.key?.trim()),
         notes,
         isFinalized: finalize,
       };
@@ -267,6 +272,11 @@ export default function BillingTab({
       }))
     );
     setPaidRupees(inv.paid ? String(fromPaise(inv.paid)) : "");
+    setCustomFields(
+      inv.customFields?.length
+        ? inv.customFields.map((f) => ({ ...f }))
+        : (shop?.billSettings?.customFields || []).map((f) => ({ ...f }))
+    );
     setNotes(inv.notes || "");
     setSubTab("make");
   };
@@ -277,6 +287,7 @@ export default function BillingTab({
     type: docType,
     customerSnapshot: selectedCustomer || { name: walkInName || "Walk-in Customer" },
     paid: toPaise(paidRupees || 0),
+    customFields,
     notes,
   };
 
@@ -517,7 +528,56 @@ export default function BillingTab({
               </div>
             </div>
 
-            {/* Step 3: Payment & Save */}
+            {/* Step 3: Payment & Custom Key-Value Fields */}
+            <div className="section-box">
+              <div className="row-between">
+                <b>Custom Key-Value Fields</b>
+                {!isLocked && (
+                  <button
+                    type="button"
+                    className="btn-secondary-sm"
+                    onClick={() => setCustomFields([...customFields, { key: "", value: "" }])}
+                  >
+                    + Add
+                  </button>
+                )}
+              </div>
+              {customFields.map((cf, idx) => (
+                <div key={idx} className="row-gap">
+                  <input
+                    disabled={isLocked}
+                    placeholder="Key (e.g. PO No)"
+                    value={cf.key}
+                    onChange={(e) => {
+                      const next = [...customFields];
+                      next[idx] = { ...next[idx], key: e.target.value };
+                      setCustomFields(next);
+                    }}
+                  />
+                  <input
+                    disabled={isLocked}
+                    placeholder="Value"
+                    value={cf.value}
+                    onChange={(e) => {
+                      const next = [...customFields];
+                      next[idx] = { ...next[idx], value: e.target.value };
+                      setCustomFields(next);
+                    }}
+                  />
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      className="btn-icon-danger"
+                      onClick={() => setCustomFields(customFields.filter((_, i) => i !== idx))}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Step 4: Payment & Save */}
             <div className="section-box">
               <div className="row-between">
                 <span>{t("billing.grandTotal")}</span>
