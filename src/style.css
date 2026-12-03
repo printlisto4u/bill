@@ -832,3 +832,25 @@ body {
   border-radius: 6px;
   box-shadow: 0 12px 36px -8px rgba(15, 23, 42, 0.14);
 }
+
+/* Multi-Signatory Grid & Extra Document Pages */
+.bill-signatories-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: flex-end;
+  flex: 1;
+}
+.extra-page-title {
+  margin: 14px 0 10px;
+  padding: 5px 10px;
+  font-weight: 700;
+  font-size: 12px;
+  border-radius: 4px;
+}
+.extra-page-body {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #1e293b;
+  white-space: pre-wrap;
+}

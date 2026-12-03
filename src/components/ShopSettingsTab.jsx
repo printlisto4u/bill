@@ -45,6 +45,8 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
       columnLabels: shop?.billSettings?.columnLabels || {},
       fieldLabels: shop?.billSettings?.fieldLabels || {},
       customFields: shop?.billSettings?.customFields || [],
+      signatories: shop?.billSettings?.signatories || [],
+      extraPages: shop?.billSettings?.extraPages || [],
     },
   });
   const [saving, setSaving] = useState(false);
@@ -82,6 +84,58 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
   const removeCustomField = (idx) => {
     updSettings({
       customFields: (form.billSettings.customFields || []).filter((_, i) => i !== idx),
+    });
+  };
+
+  const addSignatory = () => {
+    updSettings({
+      signatories: [
+        ...(form.billSettings.signatories || []),
+        { role: "Authorised Signatory", dept: "", name: "", signatureUrl: "" },
+      ],
+    });
+  };
+
+  const updSignatory = (idx, field, val) => {
+    const next = [...(form.billSettings.signatories || [])];
+    next[idx] = { ...next[idx], [field]: val };
+    updSettings({ signatories: next });
+  };
+
+  const removeSignatory = (idx) => {
+    updSettings({
+      signatories: (form.billSettings.signatories || []).filter((_, i) => i !== idx),
+    });
+  };
+
+  const uploadSigImg = async (idx, file) => {
+    if (!file) return;
+    try {
+      const { url } = await api.uploadAsset(file);
+      updSignatory(idx, "signatureUrl", url);
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const addExtraPage = () => {
+    updSettings({
+      extraPages: [
+        ...(form.billSettings.extraPages || []),
+        { title: `Page ${(form.billSettings.extraPages?.length || 0) + 2}: Terms & Scope`, content: "" },
+      ],
+    });
+  };
+
+  const updExtraPage = (idx, field, val) => {
+    const next = [...(form.billSettings.extraPages || [])];
+    next[idx] = { ...next[idx], [field]: val };
+    updSettings({ extraPages: next });
+  };
+
+  const removeExtraPage = (idx) => {
+    updSettings({
+      extraPages: (form.billSettings.extraPages || []).filter((_, i) => i !== idx),
     });
   };
 
@@ -404,6 +458,79 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
               >
                 ✕
               </button>
+            </div>
+          ))}
+        </div>
+
+        <div className="section-box">
+          <div className="row-between">
+            <b>Signatories (Add / Remove per company)</b>
+            <button type="button" className="btn-secondary-sm" onClick={addSignatory}>
+              + Add Signatory
+            </button>
+          </div>
+          {(form.billSettings.signatories || []).map((sig, idx) => (
+            <div key={idx} className="item-card">
+              <div className="row-between">
+                <small><b>Signatory #{idx + 1}</b></small>
+                <button type="button" className="btn-icon-danger" onClick={() => removeSignatory(idx)}>
+                  ✕
+                </button>
+              </div>
+              <div className="row-2">
+                <input
+                  placeholder="Role (e.g. Prepared by)"
+                  value={sig.role || ""}
+                  onChange={(e) => updSignatory(idx, "role", e.target.value)}
+                />
+                <input
+                  placeholder="Dept (e.g. Purchase)"
+                  value={sig.dept || ""}
+                  onChange={(e) => updSignatory(idx, "dept", e.target.value)}
+                />
+              </div>
+              <div className="row-2">
+                <input
+                  placeholder="Person Name"
+                  value={sig.name || ""}
+                  onChange={(e) => updSignatory(idx, "name", e.target.value)}
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => uploadSigImg(idx, e.target.files?.[0])}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="section-box">
+          <div className="row-between">
+            <b>Document Pages ({1 + (form.billSettings.extraPages?.length || 0)} Page(s))</b>
+            <button type="button" className="btn-secondary-sm" onClick={addExtraPage}>
+              + Add Page
+            </button>
+          </div>
+          {(form.billSettings.extraPages || []).map((pg, idx) => (
+            <div key={idx} className="item-card">
+              <div className="row-between">
+                <small><b>Page {idx + 2}</b></small>
+                <button type="button" className="btn-icon-danger" onClick={() => removeExtraPage(idx)}>
+                  ✕
+                </button>
+              </div>
+              <input
+                placeholder="Page Section Title (e.g. Commercial Terms & Scope)"
+                value={pg.title || ""}
+                onChange={(e) => updExtraPage(idx, "title", e.target.value)}
+              />
+              <textarea
+                rows={4}
+                placeholder="Enter page content / clauses (one per line)..."
+                value={pg.content || ""}
+                onChange={(e) => updExtraPage(idx, "content", e.target.value)}
+              />
             </div>
           ))}
         </div>

@@ -73,9 +73,47 @@ export default function BillPreview({ shop, invoice, calc }) {
   const logoSrc = resolveAssetUrl(settings.logoUrl);
   const sigSrc = resolveAssetUrl(settings.signatureUrl);
   const stampSrc = resolveAssetUrl(settings.stampUrl);
+  const signatories = settings.signatories || [];
+  const extraPages = (settings.extraPages || []).filter(
+    (p) => (p.title || "").trim() || (p.content || "").trim()
+  );
+  const totalPages = 1 + extraPages.length;
+
+  const renderSignatoriesBlock = () => {
+    if (signatories.length > 0) {
+      return (
+        <div className="bill-signatories-grid">
+          {signatories.map((s, idx) => {
+            const sImg = resolveAssetUrl(s.signatureUrl);
+            return (
+              <div key={idx} className="bill-sign-box">
+                {sImg && <img src={sImg} alt={s.role} className="bill-sig" />}
+                <div className="sign-line">
+                  <div>{s.role || "Authorised Signatory"}</div>
+                  {s.dept && <div className="muted" style={{ margin: 0, fontSize: 10 }}>{s.dept}</div>}
+                  {s.name && <div style={{ fontSize: 10 }}>{s.name}</div>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+    return (
+      <div className="bill-sign-box">
+        {settings.showStamp && stampSrc && (
+          <img src={stampSrc} alt="Stamp" className="bill-stamp" />
+        )}
+        {settings.showSignature && sigSrc && (
+          <img src={sigSrc} alt="Signature" className="bill-sig" />
+        )}
+        <div className="sign-line">{fldLbl("signatory", "Authorised Signatory", "हस्ताक्षर")}</div>
+      </div>
+    );
+  };
 
   return (
-    <div className={`bill-preview-wrap paper-${paperSize.toLowerCase()}`}>
+    <div className={`bill-preview-wrap paper-${paperSize.toLowerCase()} stack-md`}>
       <div
         className={`pdf-page bill-sheet preset-${preset}`}
         style={{
@@ -125,6 +163,11 @@ export default function BillPreview({ shop, invoice, calc }) {
             {invoice?.dueDate && (
               <div>
                 <b>{fldLbl("dueDate", "Due Date", "देय तिथि")}:</b> {fmtDateIN(invoice.dueDate)}
+              </div>
+            )}
+            {totalPages > 1 && (
+              <div className="muted" style={{ margin: 0, fontSize: 10 }}>
+                Page 1 of {totalPages}
               </div>
             )}
           </div>
@@ -285,19 +328,78 @@ export default function BillPreview({ shop, invoice, calc }) {
             </div>
           )}
 
-          <div className="bill-sign-box">
-            {settings.showStamp && stampSrc && (
-              <img src={stampSrc} alt="Stamp" className="bill-stamp" />
-            )}
-            {settings.showSignature && sigSrc && (
-              <img src={sigSrc} alt="Signature" className="bill-sig" />
-            )}
-            <div className="sign-line">{fldLbl("signatory", "Authorised Signatory", "हस्ताक्षर")}</div>
-          </div>
+          {extraPages.length === 0 && renderSignatoriesBlock()}
         </div>
 
         {settings.footerText && <div className="bill-thankyou">{settings.footerText}</div>}
       </div>
+
+      {extraPages.map((pg, idx) => (
+        <div
+          key={idx}
+          className={`pdf-page bill-sheet preset-${preset}`}
+          style={{
+            "--bill-accent": accent,
+            "--bill-secondary": secondary,
+            fontSize: FONT_SCALE[settings.fontSize || "md"],
+          }}
+        >
+          {preset === "glam_po" && <div className="preset-glam-bar" style={{ background: accent }} />}
+          {preset === "detailed_4page_po" && (
+            <div className="preset-corp-divider">
+              <div style={{ background: accent, height: 4, flex: 2 }} />
+              <div style={{ background: "#f59e0b", height: 4, flex: 1 }} />
+            </div>
+          )}
+
+          <div className="bill-header" style={{ borderBottomColor: accent }}>
+            <div className="bill-shop-brand">
+              {logoSrc && <img src={logoSrc} alt={shop?.name} className="bill-logo" />}
+              <div>
+                <div className="bill-shop-name" style={{ color: accent }}>
+                  {shop?.name || "My Shop"}
+                </div>
+                {shop?.gstEnabled && shop?.gstin && (
+                  <div className="bill-shop-meta">GSTIN: {shop.gstin}</div>
+                )}
+              </div>
+            </div>
+            <div className="bill-doc-meta">
+              <div>
+                <b>{fldLbl("billNo", "Bill No", "बिल नं.")}:</b> {invoice?.invoiceNumber || "DRAFT"}
+              </div>
+              <div>
+                <b>{fldLbl("date", "Date", "दिनांक")}:</b> {fmtDateIN(invoice?.date || new Date())}
+              </div>
+              <div className="muted" style={{ margin: 0, fontSize: 10 }}>
+                Page {idx + 2} of {totalPages}
+              </div>
+            </div>
+          </div>
+
+          {pg.title && (
+            <div className="extra-page-title" style={{ background: accent, color: "#fff" }}>
+              {pg.title}
+            </div>
+          )}
+
+          <div className="extra-page-body">
+            {String(pg.content || "")
+              .split("\n")
+              .map((line, lIdx) => (
+                <div key={lIdx} style={{ minHeight: "1.2em" }}>
+                  {line}
+                </div>
+              ))}
+          </div>
+
+          {idx === extraPages.length - 1 && (
+            <div style={{ marginTop: 24 }}>{renderSignatoriesBlock()}</div>
+          )}
+
+          {settings.footerText && <div className="bill-thankyou">{settings.footerText}</div>}
+        </div>
+      ))}
     </div>
   );
 }
