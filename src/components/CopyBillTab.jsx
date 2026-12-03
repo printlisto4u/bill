@@ -6,7 +6,7 @@ import BillPreview from "./BillPreview.jsx";
 import OverlayBillPreview from "./OverlayBillPreview.jsx";
 import OverlayMapper from "./OverlayMapper.jsx";
 import { toPaise } from "../utils/money.js";
-import { pdfPage1ToPngFile } from "../utils/pdfToImage.js";
+import { pdfAllPagesToPngFiles } from "../utils/pdfToImage.js";
 
 const SAMPLE_INVOICE = {
   invoiceNumber: "INV-0042",
@@ -90,9 +90,9 @@ export default function CopyBillTab({ shop, userRole, templates, onTemplatesChan
     try {
       const isPdf =
         rawFile.type === "application/pdf" || /\.pdf$/i.test(rawFile.name || "");
-      const uploadableFile = isPdf ? await pdfPage1ToPngFile(rawFile) : rawFile;
+      const uploadableFiles = isPdf ? await pdfAllPagesToPngFiles(rawFile) : [rawFile];
 
-      const up = await api.uploadTemplateFile(uploadableFile);
+      const up = await api.uploadTemplateFiles(uploadableFiles);
       setUploadId(up.uploadId);
       setSignedOrigUrl(up.signedImageUrl);
       await api.analyzeTemplateUpload(up.uploadId, up.recommendedMode || "overlay");
@@ -110,6 +110,23 @@ export default function CopyBillTab({ shop, userRole, templates, onTemplatesChan
     if (nextMode === "overlay" && !overlayConfig && uploadId) {
       setStage("processing");
       await api.analyzeTemplateUpload(uploadId, "overlay");
+    }
+  };
+
+  const handleLogoReplace = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { url } = await api.uploadAsset(file);
+      const nextSettings = { ...(shop?.billSettings || {}), logoUrl: url };
+      const updated = await api.updateShop({ billSettings: nextSettings });
+      onShopUpdated(updated);
+      setBillSettings(nextSettings);
+      setMsg("Logo updated on template!");
+    } catch (err2) {
+      setErr(err2.message);
+    } finally {
+      e.target.value = "";
     }
   };
 
@@ -275,16 +292,22 @@ export default function CopyBillTab({ shop, userRole, templates, onTemplatesChan
                 />
               </label>
             ) : (
-              <label className="check-row" style={{ alignSelf: "end", paddingBottom: 8 }}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(overlayConfig?.printDataOnly)}
-                  onChange={(e) =>
-                    setOverlayConfig({ ...overlayConfig, printDataOnly: e.target.checked })
-                  }
-                />
-                <span>{t("copyBill.printDataOnly")}</span>
-              </label>
+              <div className="stack-md">
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(overlayConfig?.printDataOnly)}
+                    onChange={(e) =>
+                      setOverlayConfig({ ...overlayConfig, printDataOnly: e.target.checked })
+                    }
+                  />
+                  <span>{t("copyBill.printDataOnly")}</span>
+                </label>
+                <label className="field">
+                  <span>Update / Replace Logo (replaces old logo on bill)</span>
+                  <input type="file" accept="image/*" onChange={handleLogoReplace} />
+                </label>
+              </div>
             )}
           </div>
 
@@ -309,7 +332,7 @@ export default function CopyBillTab({ shop, userRole, templates, onTemplatesChan
           <div className="copy-review-grid">
             <div className={`review-pane ${mobilePane === "orig" ? "show" : ""}`}>
               <h4>{t("copyBill.originalTab")}</h4>
-              {signedOrigUrl && (
+              {mode !== "overlay" && signedOrigUrl && (
                 <img
                   src={resolveAssetUrl(signedOrigUrl)}
                   alt="Original Bill"

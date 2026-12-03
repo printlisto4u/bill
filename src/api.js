@@ -138,9 +138,10 @@ export const api = {
     req("/invoices/bulk-delete", { method: "POST", body: JSON.stringify({ ids }) }),
 
   // Copy My Bill / Templates
-  uploadTemplateFile: (file) => {
+  uploadTemplateFiles: (files) => {
     const fd = new FormData();
-    fd.append("file", file);
+    const list = Array.isArray(files) ? files : [files];
+    list.forEach((f) => fd.append("files", f));
     return req("/templates/upload", { method: "POST", body: fd });
   },
   analyzeTemplateUpload: (uploadId, mode) =>
