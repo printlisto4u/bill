@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Receipt, Users, Package, Settings, Globe, LogOut, Sparkles } from "lucide-react";
+import { Receipt, Users, Package, Settings, Globe, LogOut, Sparkles, Menu, X } from "lucide-react";
 import { api, getTokens, setTokens } from "./api.js";
 import AuthScreen from "./components/AuthScreen.jsx";
 import SetupWizard from "./components/SetupWizard.jsx";
@@ -16,6 +16,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [shop, setShop] = useState(null);
   const [tab, setTab] = useState("billing");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -127,6 +128,14 @@ export default function App() {
     <div className="app-shell">
       <header className="app-header">
         <div className="header-left">
+          <button
+            type="button"
+            className="btn-ghost-sm drawer-toggle-btn"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open menu"
+          >
+            <Menu size={20} />
+          </button>
           <span className="header-brand">🧾 {shop.name}</span>
           <span className="role-pill">{user.role}</span>
         </div>
@@ -141,58 +150,96 @@ export default function App() {
         </div>
       </header>
 
-      <nav className="app-nav">
-        {navItems.map((n) => {
-          const Icon = n.icon;
-          return (
-            <button
-              key={n.id}
-              type="button"
-              className={`nav-btn ${tab === n.id ? "active" : ""}`}
-              onClick={() => setTab(n.id)}
-            >
-              <Icon size={18} />
-              <span>{n.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      <div className="app-body">
+        {drawerOpen && (
+          <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} />
+        )}
 
-      <main className="app-main">
-        {tab === "billing" && (
-          <BillingTab
-            shop={shop}
-            userRole={user.role}
-            customers={customers}
-            products={products}
-            invoices={invoices}
-            defaultTemplate={defaultTemplate}
-            onReloadAll={loadShopData}
-          />
-        )}
-        {tab === "customers" && (
-          <CustomersTab customers={customers} userRole={user.role} onReload={loadShopData} />
-        )}
-        {tab === "products" && (
-          <ProductsTab products={products} userRole={user.role} onReload={loadShopData} />
-        )}
-        {tab === "copyBill" && (
-          <CopyBillTab
-            shop={shop}
-            userRole={user.role}
-            templates={templates}
-            onTemplatesChanged={loadShopData}
-            onShopUpdated={(updated) => setShop(updated)}
-          />
-        )}
-        {tab === "settings" && (
-          <ShopSettingsTab
-            shop={shop}
-            userRole={user.role}
-            onShopUpdated={(updated) => setShop(updated)}
-          />
-        )}
-      </main>
+        <aside className={`app-sidebar ${drawerOpen ? "open" : ""}`}>
+          <div className="sidebar-head">
+            <span className="brand-badge">🧾 {t("appName")}</span>
+            <button
+              type="button"
+              className="btn-ghost-sm drawer-close-btn"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close menu"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <nav className="sidebar-nav">
+            {navItems.map((n) => {
+              const Icon = n.icon;
+              return (
+                <button
+                  key={n.id}
+                  type="button"
+                  className={`nav-btn ${tab === n.id ? "active" : ""}`}
+                  onClick={() => {
+                    setTab(n.id);
+                    setDrawerOpen(false);
+                  }}
+                >
+                  <Icon size={18} />
+                  <span>{n.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="sidebar-footer">
+            <div className="muted" style={{ marginBottom: 6 }}>
+              {shop.name} ({user.phone})
+            </div>
+            <button
+              type="button"
+              className="btn-ghost-sm"
+              style={{ width: "100%", justifyContent: "center" }}
+              onClick={handleLogout}
+            >
+              <LogOut size={16} />
+              <span>{t("auth.logout")}</span>
+            </button>
+          </div>
+        </aside>
+
+        <main className="app-main">
+          {tab === "billing" && (
+            <BillingTab
+              shop={shop}
+              userRole={user.role}
+              customers={customers}
+              products={products}
+              invoices={invoices}
+              defaultTemplate={defaultTemplate}
+              onReloadAll={loadShopData}
+            />
+          )}
+          {tab === "customers" && (
+            <CustomersTab customers={customers} userRole={user.role} onReload={loadShopData} />
+          )}
+          {tab === "products" && (
+            <ProductsTab products={products} userRole={user.role} onReload={loadShopData} />
+          )}
+          {tab === "copyBill" && (
+            <CopyBillTab
+              shop={shop}
+              userRole={user.role}
+              templates={templates}
+              onTemplatesChanged={loadShopData}
+              onShopUpdated={(updated) => setShop(updated)}
+            />
+          )}
+          {tab === "settings" && (
+            <ShopSettingsTab
+              shop={shop}
+              userRole={user.role}
+              onShopUpdated={(updated) => setShop(updated)}
+            />
+          )}
+        </main>
+      </div>
     </div>
   );
 }

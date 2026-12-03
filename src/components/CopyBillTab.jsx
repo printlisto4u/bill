@@ -6,6 +6,7 @@ import BillPreview from "./BillPreview.jsx";
 import OverlayBillPreview from "./OverlayBillPreview.jsx";
 import OverlayMapper from "./OverlayMapper.jsx";
 import { toPaise } from "../utils/money.js";
+import { pdfPage1ToPngFile } from "../utils/pdfToImage.js";
 
 const SAMPLE_INVOICE = {
   invoiceNumber: "INV-0042",
@@ -81,13 +82,17 @@ export default function CopyBillTab({ shop, userRole, templates, onTemplatesChan
   }, [stage, uploadId]);
 
   const handleFileSelected = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setErr("");
     setMsg("");
     setStage("processing");
     try {
-      const up = await api.uploadTemplateFile(file);
+      const isPdf =
+        rawFile.type === "application/pdf" || /\.pdf$/i.test(rawFile.name || "");
+      const uploadableFile = isPdf ? await pdfPage1ToPngFile(rawFile) : rawFile;
+
+      const up = await api.uploadTemplateFile(uploadableFile);
       setUploadId(up.uploadId);
       setSignedOrigUrl(up.signedImageUrl);
       await api.analyzeTemplateUpload(up.uploadId, up.recommendedMode || "overlay");
