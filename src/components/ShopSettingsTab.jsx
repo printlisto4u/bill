@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, resolveAssetUrl } from "../api.js";
 import BillPreview from "./BillPreview.jsx";
+import ScaledPreviewFrame from "./ScaledPreviewFrame.jsx";
 import { toPaise } from "../utils/money.js";
 
 const SAMPLE_CALC = {
@@ -19,12 +20,16 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
     name: shop?.name || "",
     tagline: shop?.tagline || "",
     phone: shop?.phone || "",
+    email: shop?.email || "",
     address: shop?.address || "",
-    state: shop?.state || "Maharashtra",
+    state: shop?.state || "Bihar",
+    stateCode: shop?.stateCode || "10",
     gstEnabled: Boolean(shop?.gstEnabled),
     gstin: shop?.gstin || "",
     billSettings: {
       preset: shop?.billSettings?.preset || "simple_shop",
+      secondaryPhone: shop?.billSettings?.secondaryPhone || "",
+      invoicePrefix: shop?.billSettings?.invoicePrefix || "",
       logoUrl: shop?.billSettings?.logoUrl || "",
       signatureUrl: shop?.billSettings?.signatureUrl || "",
       stampUrl: shop?.billSettings?.stampUrl || "",
@@ -210,10 +215,39 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
           <span>Shop Name</span>
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </label>
-        <label className="field">
-          <span>Phone</span>
-          <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-        </label>
+        <div className="row-2">
+          <label className="field">
+            <span>Primary Phone</span>
+            <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          </label>
+          <label className="field">
+            <span>Secondary Phone</span>
+            <input
+              value={form.billSettings.secondaryPhone || ""}
+              onChange={(e) => updSettings({ secondaryPhone: e.target.value })}
+              placeholder="Optional 2nd number"
+            />
+          </label>
+        </div>
+        <div className="row-2">
+          <label className="field">
+            <span>Email</span>
+            <input
+              type="email"
+              value={form.email || ""}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="shop@email.com"
+            />
+          </label>
+          <label className="field">
+            <span>Invoice Number Prefix</span>
+            <input
+              value={form.billSettings.invoicePrefix || ""}
+              onChange={(e) => updSettings({ invoicePrefix: e.target.value })}
+              placeholder="e.g. SCP / 26-27 /"
+            />
+          </label>
+        </div>
         <label className="field">
           <span>Address</span>
           <textarea
@@ -249,6 +283,7 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
             onChange={(e) => updSettings({ preset: e.target.value })}
           >
             <option value="simple_shop">{t("settings.presets.simple_shop")}</option>
+            <option value="star_printing">{t("settings.presets.star_printing")}</option>
             <option value="glam_po">{t("settings.presets.glam_po")}</option>
             <option value="detailed_4page_po">{t("settings.presets.detailed_4page_po")}</option>
           </select>
@@ -374,11 +409,23 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
             <label className="field">
               <small>IFSC Code</small>
               <input
-                placeholder="ICIC0006349"
+                placeholder="CBIN0281434"
                 value={form.billSettings.bank?.ifsc || ""}
                 onChange={(e) =>
                   updSettings({
                     bank: { ...(form.billSettings.bank || {}), ifsc: e.target.value.toUpperCase() },
+                  })
+                }
+              />
+            </label>
+            <label className="field">
+              <small>Branch</small>
+              <input
+                placeholder="Naya Tola, Patna"
+                value={form.billSettings.bank?.branch || ""}
+                onChange={(e) =>
+                  updSettings({
+                    bank: { ...(form.billSettings.bank || {}), branch: e.target.value },
                   })
                 }
               />
@@ -585,17 +632,27 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
       </form>
 
       <div className="billing-preview">
-        <BillPreview
-          shop={{ ...shop, ...form }}
-          invoice={{
-            invoiceNumber: "BILL-0001",
-            date: new Date(),
-            type: form.gstEnabled ? "gst_invoice" : "simple_bill",
-            customerSnapshot: { name: "Sample Customer", phone: "9876543210" },
-            paid: toPaise(100),
-          }}
-          calc={SAMPLE_CALC}
-        />
+        <ScaledPreviewFrame baseWidth={700}>
+          <BillPreview
+            shop={{ ...shop, ...form }}
+            invoice={{
+              invoiceNumber: form.billSettings.invoicePrefix
+                ? `${form.billSettings.invoicePrefix} 74`
+                : "BILL-0001",
+              date: new Date(),
+              type: form.gstEnabled ? "gst_invoice" : "simple_bill",
+              customerSnapshot: {
+                name: "Max Health Care Institute Limited",
+                address: "Saket New Delhi :- 110017",
+                gstin: "10FJNPK6277A1ZC",
+                state: "Delhi",
+                stateCode: "07",
+              },
+              paid: toPaise(100),
+            }}
+            calc={SAMPLE_CALC}
+          />
+        </ScaledPreviewFrame>
       </div>
     </div>
   );

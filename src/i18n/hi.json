@@ -127,7 +127,8 @@
     "presets": {
       "simple_shop": "साफ़ दुकान बिल (किराना / रिटेल)",
       "glam_po": "ब्रांडेड लेटरहेड (Glam स्टाइल)",
-      "detailed_4page_po": "विस्तृत कॉर्पोरेट PO / बिल"
+      "detailed_4page_po": "विस्तृत कॉर्पोरेट PO / बिल",
+      "star_printing": "प्रिंटिंग प्रेस टैक्स इनवॉइस (Star Composer स्टाइल)"
     },
     "paperSize": "पेपर साइज़",
     "printLang": "प्रिंट बिल की भाषा",

@@ -1,12 +1,13 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Printer, Download, Lock, XCircle, Trash2, CheckCircle2 } from "lucide-react";
+import { Plus, Printer, Download, Lock, XCircle, Trash2, CheckCircle2, Eye, Edit3 } from "lucide-react";
 import BillPreview from "./BillPreview.jsx";
 import OverlayBillPreview from "./OverlayBillPreview.jsx";
+import ScaledPreviewFrame from "./ScaledPreviewFrame.jsx";
 import BillsListPanel from "./BillsListPanel.jsx";
 import { api } from "../api.js";
 import { downloadDocumentPdf } from "../pdfExport.js";
-import { computeInvoicePaise, fmtDateIN, formatINR, fromPaise, toPaise } from "../utils/money.js";
+import { computeInvoicePaise, formatINR, fromPaise, toPaise } from "../utils/money.js";
 
 const blankItem = () => ({
   _key: Math.random().toString(36).slice(2, 9),
@@ -34,12 +35,19 @@ export default function BillingTab({
 }) {
   const { t } = useTranslation();
   const [subTab, setSubTab] = useState("make"); // make | list
+  const [mobilePane, setMobilePane] = useState("form"); // form | preview (used on <= 860px)
   const [editingInvoice, setEditingInvoice] = useState(null);
+  const autoLoadedRef = useRef(false);
 
   const defaultType = shop?.gstEnabled ? "gst_invoice" : "simple_bill";
   const [docType, setDocType] = useState(defaultType);
+  const [billDate, setBillDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [customerId, setCustomerId] = useState("");
   const [walkInName, setWalkInName] = useState("");
+  const [walkInAddress, setWalkInAddress] = useState("");
+  const [walkInGstin, setWalkInGstin] = useState("");
+  const [walkInState, setWalkInState] = useState("");
+  const [walkInStateCode, setWalkInStateCode] = useState("");
   const [quickCustOpen, setQuickCustOpen] = useState(false);
   const [quickCust, setQuickCust] = useState({ name: "", phone: "" });
 
@@ -93,10 +101,10 @@ export default function BillingTab({
       computeInvoicePaise({
         items: paiseItems,
         shopState: shop?.state,
-        customerState: selectedCustomer?.state,
+        customerState: selectedCustomer?.state || walkInState,
         gstEnabled: gstApplies,
       }),
-    [paiseItems, shop?.state, selectedCustomer?.state, gstApplies]
+    [paiseItems, shop?.state, selectedCustomer?.state, walkInState, gstApplies]
   );
 
   const addProductItem = (p) => {
@@ -136,13 +144,19 @@ export default function BillingTab({
   const resetForm = () => {
     setEditingInvoice(null);
     setDocType(defaultType);
+    setBillDate(new Date().toISOString().slice(0, 10));
     setCustomerId("");
     setWalkInName("");
+    setWalkInAddress("");
+    setWalkInGstin("");
+    setWalkInState("");
+    setWalkInStateCode("");
     setItems([]);
     setPaidRupees("");
     setNotes("");
     setCustomFields((shop?.billSettings?.customFields || []).map((f) => ({ ...f })));
     setErr("");
+    setMobilePane("form");
   };
 
   const handleQuickAddCustomer = async () => {
@@ -201,10 +215,17 @@ export default function BillingTab({
 
       const payload = {
         type: docType,
+        date: billDate || undefined,
         customerId: customerId || null,
         customerSnapshot: selectedCustomer
           ? undefined
-          : { name: walkInName.trim() || "Walk-in Customer" },
+          : {
+              name: walkInName.trim() || "Walk-in Customer",
+              address: walkInAddress.trim(),
+              gstin: walkInGstin.trim().toUpperCase(),
+              state: walkInState.trim(),
+              stateCode: walkInStateCode.trim(),
+            },
         items: finalItems,
         paid: toPaise(paidRupees || 0),
         customFields: customFields.filter((f) => f.key?.trim()),
@@ -254,8 +275,15 @@ export default function BillingTab({
   const loadInvoice = (inv) => {
     setEditingInvoice(inv);
     setDocType(inv.type);
+    setBillDate(
+      inv.date ? new Date(inv.date).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10)
+    );
     setCustomerId(inv.customerId || "");
     setWalkInName(inv.customerId ? "" : inv.customerSnapshot?.name || "");
+    setWalkInAddress(inv.customerId ? "" : inv.customerSnapshot?.address || "");
+    setWalkInGstin(inv.customerId ? "" : inv.customerSnapshot?.gstin || "");
+    setWalkInState(inv.customerId ? "" : inv.customerSnapshot?.state || "");
+    setWalkInStateCode(inv.customerId ? "" : inv.customerSnapshot?.stateCode || "");
     setItems(
       (inv.items || []).map((it) => ({
         _key: Math.random().toString(36).slice(2, 9),
@@ -282,11 +310,25 @@ export default function BillingTab({
     setSubTab("make");
   };
 
+  // Auto-load the latest saved invoice once on initial mount so seeded shops display their bill immediately
+  useEffect(() => {
+    if (!autoLoadedRef.current && invoices.length > 0 && !editingInvoice && items.length === 0) {
+      autoLoadedRef.current = true;
+      loadInvoice(invoices[0]);
+    }
+  }, [invoices]);
+
   const previewInvoiceObj = {
     invoiceNumber: editingInvoice?.invoiceNumber || "DRAFT",
-    date: editingInvoice?.date || new Date(),
+    date: billDate || editingInvoice?.date || new Date(),
     type: docType,
-    customerSnapshot: selectedCustomer || { name: walkInName || "Walk-in Customer" },
+    customerSnapshot: selectedCustomer || {
+      name: walkInName || "Walk-in Customer",
+      address: walkInAddress,
+      gstin: walkInGstin,
+      state: walkInState,
+      stateCode: walkInStateCode,
+    },
     paid: toPaise(paidRupees || 0),
     customFields,
     notes,
@@ -315,7 +357,26 @@ export default function BillingTab({
       {msg && <div className="alert-info">{msg}</div>}
 
       {subTab === "make" ? (
-        <div className="billing-grid">
+        <>
+          {/* Mobile-only Edit / Preview Toggle */}
+          <div className="mobile-pane-switch">
+            <button
+              type="button"
+              className={`subtab-btn ${mobilePane === "form" ? "active" : ""}`}
+              onClick={() => setMobilePane("form")}
+            >
+              <Edit3 size={16} /> Edit Bill
+            </button>
+            <button
+              type="button"
+              className={`subtab-btn ${mobilePane === "preview" ? "active" : ""}`}
+              onClick={() => setMobilePane("preview")}
+            >
+              <Eye size={16} /> Preview ({formatINR(calc.total)})
+            </button>
+          </div>
+
+          <div className={`billing-grid mobile-pane-${mobilePane}`}>
           <div className="billing-form card stack-md">
             <div className="row-between">
               <h3>{editingInvoice ? editingInvoice.invoiceNumber : t("billing.newBill")}</h3>
@@ -332,19 +393,30 @@ export default function BillingTab({
               </div>
             )}
 
-            <label className="field">
-              <span>{t("billing.docType")}</span>
-              <select
-                value={docType}
-                disabled={isLocked}
-                onChange={(e) => setDocType(e.target.value)}
-              >
-                <option value="simple_bill">{t("billing.types.simple_bill")}</option>
-                <option value="gst_invoice">{t("billing.types.gst_invoice")}</option>
-                <option value="quotation">{t("billing.types.quotation")}</option>
-                <option value="purchase_order">{t("billing.types.purchase_order")}</option>
-              </select>
-            </label>
+            <div className="row-2">
+              <label className="field">
+                <span>{t("billing.docType")}</span>
+                <select
+                  value={docType}
+                  disabled={isLocked}
+                  onChange={(e) => setDocType(e.target.value)}
+                >
+                  <option value="simple_bill">{t("billing.types.simple_bill")}</option>
+                  <option value="gst_invoice">{t("billing.types.gst_invoice")}</option>
+                  <option value="quotation">{t("billing.types.quotation")}</option>
+                  <option value="purchase_order">{t("billing.types.purchase_order")}</option>
+                </select>
+              </label>
+              <label className="field">
+                <span>Date</span>
+                <input
+                  type="date"
+                  disabled={isLocked}
+                  value={billDate}
+                  onChange={(e) => setBillDate(e.target.value)}
+                />
+              </label>
+            </div>
 
             {/* Step 1: Customer */}
             <div className="section-box">
@@ -393,12 +465,34 @@ export default function BillingTab({
               </select>
 
               {!customerId && (
-                <input
-                  placeholder="Walk-in customer name (optional)"
-                  disabled={isLocked}
-                  value={walkInName}
-                  onChange={(e) => setWalkInName(e.target.value)}
-                />
+                <div className="stack-md" style={{ gap: 6 }}>
+                  <input
+                    placeholder="Walk-in / Party name"
+                    disabled={isLocked}
+                    value={walkInName}
+                    onChange={(e) => setWalkInName(e.target.value)}
+                  />
+                  <input
+                    placeholder="Party address (optional)"
+                    disabled={isLocked}
+                    value={walkInAddress}
+                    onChange={(e) => setWalkInAddress(e.target.value)}
+                  />
+                  <div className="row-2">
+                    <input
+                      placeholder="Party GSTIN (optional)"
+                      disabled={isLocked}
+                      value={walkInGstin}
+                      onChange={(e) => setWalkInGstin(e.target.value.toUpperCase())}
+                    />
+                    <input
+                      placeholder="State Code (e.g. 07 / 10)"
+                      disabled={isLocked}
+                      value={walkInStateCode}
+                      onChange={(e) => setWalkInStateCode(e.target.value)}
+                    />
+                  </div>
+                </div>
               )}
             </div>
 
@@ -445,11 +539,12 @@ export default function BillingTab({
                 </datalist>
                 {items.map((it) => (
                   <div key={it._key} className="item-card">
-                    <div className="row-between">
-                      <input
+                    <div className="row-between" style={{ alignItems: "flex-start" }}>
+                      <textarea
+                        rows={String(it.name || "").includes("\n") ? 3 : 2}
                         className="item-name-input"
                         disabled={isLocked}
-                        placeholder="Item name"
+                        placeholder="Item description (multi-line supported)"
                         value={it.name}
                         onChange={(e) => updItem(it._key, "name", e.target.value)}
                       />
@@ -464,6 +559,16 @@ export default function BillingTab({
                       )}
                     </div>
                     <div className="item-nums-row">
+                      <label>
+                        <small>HSN</small>
+                        <input
+                          type="text"
+                          disabled={isLocked}
+                          placeholder="9900"
+                          value={it.hsn}
+                          onChange={(e) => updItem(it._key, "hsn", e.target.value)}
+                        />
+                      </label>
                       <label>
                         <small>{t("billing.qty")}</small>
                         <input
@@ -481,7 +586,7 @@ export default function BillingTab({
                           type="text"
                           list="bill-unit-suggestions"
                           disabled={isLocked}
-                          placeholder="Nos"
+                          placeholder="PCS"
                           value={it.unit}
                           onChange={(e) => updItem(it._key, "unit", e.target.value)}
                         />
@@ -647,18 +752,38 @@ export default function BillingTab({
           </div>
 
           <div className="billing-preview" ref={previewRef}>
-            {defaultTemplate?.mode === "overlay" ? (
-              <OverlayBillPreview
-                shop={shop}
-                overlayConfig={defaultTemplate.overlayConfig}
-                invoice={previewInvoiceObj}
-                calc={calc}
-              />
-            ) : (
-              <BillPreview shop={shop} invoice={previewInvoiceObj} calc={calc} />
-            )}
+            <div className="mobile-preview-actions">
+              <button
+                type="button"
+                className="btn-primary-sm"
+                onClick={() =>
+                  downloadDocumentPdf(
+                    previewRef.current,
+                    `${previewInvoiceObj.invoiceNumber}.pdf`
+                  )
+                }
+              >
+                <Download size={16} /> {t("billing.downloadPdf")}
+              </button>
+              <button type="button" className="btn-ghost-sm" onClick={() => window.print()}>
+                <Printer size={16} /> {t("billing.print")}
+              </button>
+            </div>
+            <ScaledPreviewFrame baseWidth={700}>
+              {defaultTemplate?.mode === "overlay" ? (
+                <OverlayBillPreview
+                  shop={shop}
+                  overlayConfig={defaultTemplate.overlayConfig}
+                  invoice={previewInvoiceObj}
+                  calc={calc}
+                />
+              ) : (
+                <BillPreview shop={shop} invoice={previewInvoiceObj} calc={calc} />
+              )}
+            </ScaledPreviewFrame>
           </div>
         </div>
+        </>
       ) : (
         <BillsListPanel
           userRole={userRole}

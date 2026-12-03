@@ -4,7 +4,7 @@ import { Trash2, Edit2 } from "lucide-react";
 import { api } from "../api.js";
 import PaginationBar from "./PaginationBar.jsx";
 
-const blank = () => ({ name: "", phone: "", address: "", gstin: "", state: "" });
+const blank = () => ({ name: "", phone: "", address: "", gstin: "", state: "", stateCode: "" });
 
 export default function CustomersTab({ customers, userRole, onReload }) {
   const { t } = useTranslation();
@@ -108,6 +108,24 @@ export default function CustomersTab({ customers, userRole, onReload }) {
             onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
           />
         </label>
+        <div className="row-2">
+          <label className="field">
+            <span>{t("customers.state")}</span>
+            <input
+              placeholder="e.g. Delhi / Bihar"
+              value={form.state}
+              onChange={(e) => setForm({ ...form, state: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span>State Code</span>
+            <input
+              placeholder="e.g. 07 / 10"
+              value={form.stateCode}
+              onChange={(e) => setForm({ ...form, stateCode: e.target.value })}
+            />
+          </label>
+        </div>
         <div className="row-gap">
           <button type="submit" className="btn-primary-lg" disabled={saving}>
             {saving ? t("common.loading") : t("customers.save")}
@@ -204,6 +222,7 @@ export default function CustomersTab({ customers, userRole, onReload }) {
                         address: c.address || "",
                         gstin: c.gstin || "",
                         state: c.state || "",
+                        stateCode: c.stateCode || "",
                       });
                     }}
                   >

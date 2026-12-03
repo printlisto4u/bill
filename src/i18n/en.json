@@ -127,7 +127,8 @@
     "presets": {
       "simple_shop": "Clean Shop Bill (Kirana / Retail)",
       "glam_po": "Branded Letterhead (Glam Style)",
-      "detailed_4page_po": "Detailed Corporate PO / Invoice"
+      "detailed_4page_po": "Detailed Corporate PO / Invoice",
+      "star_printing": "Printing Press Tax Invoice (Star Composer Style)"
     },
     "paperSize": "Paper Size",
     "printLang": "Printed Bill Language",

@@ -1,6 +1,7 @@
 import { QRCodeSVG } from "qrcode.react";
 import { resolveAssetUrl } from "../api.js";
 import { fmtDateIN, formatINR, toWordsEnglish, toWordsHindi } from "../utils/money.js";
+import StarPrintingBillPreview from "./StarPrintingBillPreview.jsx";
 
 const DOC_TITLES = {
   gst_invoice: { en: "TAX INVOICE", hi: "कर चालान (GST इनवॉइस)" },
@@ -19,6 +20,10 @@ const FONT_SCALE = { sm: "11px", md: "13px", lg: "15px" };
 export default function BillPreview({ shop, invoice, calc }) {
   const settings = shop?.billSettings || {};
   const preset = settings.preset || "simple_shop";
+
+  if (preset === "star_printing") {
+    return <StarPrintingBillPreview shop={shop} invoice={invoice} calc={calc} />;
+  }
   const accent = settings.accentColor || "#0f766e";
   const secondary = settings.secondaryColor || "#e0f2fe";
   const paperSize = settings.paperSize || "A4";
