@@ -95,7 +95,7 @@ export default function CopyBillTab({ shop, userRole, templates, onTemplatesChan
       const up = await api.uploadTemplateFiles(uploadableFiles);
       setUploadId(up.uploadId);
       setSignedOrigUrl(up.signedImageUrl);
-      await api.analyzeTemplateUpload(up.uploadId, up.recommendedMode || "overlay");
+      await api.analyzeTemplateUpload(up.uploadId, up.recommendedMode || "smart_rebuild");
     } catch (e2) {
       setErr(e2.message);
       setStage("upload");
@@ -281,16 +281,59 @@ export default function CopyBillTab({ shop, userRole, templates, onTemplatesChan
               <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
             </label>
             {mode === "smart_rebuild" ? (
-              <label className="field">
-                <span>Accent Color</span>
-                <input
-                  type="color"
-                  value={billSettings.accentColor || "#0f766e"}
-                  onChange={(e) =>
-                    setBillSettings({ ...billSettings, accentColor: e.target.value })
-                  }
-                />
-              </label>
+              <div className="stack-md">
+                <div className="row-2">
+                  <label className="field">
+                    <span>{t("settings.preset")}</span>
+                    <select
+                      value={billSettings.preset || "simple_shop"}
+                      onChange={(e) =>
+                        setBillSettings({ ...billSettings, preset: e.target.value })
+                      }
+                    >
+                      <option value="simple_shop">{t("settings.presets.simple_shop")}</option>
+                      <option value="glam_po">{t("settings.presets.glam_po")}</option>
+                      <option value="detailed_4page_po">{t("settings.presets.detailed_4page_po")}</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Accent Color</span>
+                    <input
+                      type="color"
+                      value={billSettings.accentColor || "#0f766e"}
+                      onChange={(e) =>
+                        setBillSettings({ ...billSettings, accentColor: e.target.value })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="row-between" style={{ flexWrap: "wrap" }}>
+                  <div className="row-gap" style={{ flexWrap: "wrap" }}>
+                    {["hsn", "unit", "discount", "gst"].map((col) => (
+                      <label key={col} className="check-row-sm">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(billSettings.columns?.[col])}
+                          onChange={(e) =>
+                            setBillSettings({
+                              ...billSettings,
+                              columns: {
+                                ...(billSettings.columns || {}),
+                                [col]: e.target.checked,
+                              },
+                            })
+                          }
+                        />
+                        <span>{col.toUpperCase()}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <label className="btn-ghost-sm" style={{ cursor: "pointer" }}>
+                    <span>Update Shop Logo</span>
+                    <input type="file" accept="image/*" onChange={handleLogoReplace} hidden />
+                  </label>
+                </div>
+              </div>
             ) : (
               <div className="stack-md">
                 <label className="check-row">
