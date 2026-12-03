@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Receipt, Users, Package, Settings, Globe, LogOut, Sparkles, Menu, X } from "lucide-react";
-import { api, getTokens, setTokens } from "./api.js";
+import { api, getTokens, resolveAssetUrl, setTokens } from "./api.js";
 import AuthScreen from "./components/AuthScreen.jsx";
 import SetupWizard from "./components/SetupWizard.jsx";
 import BillingTab from "./components/BillingTab.jsx";
@@ -123,9 +123,11 @@ export default function App() {
   ];
 
   const defaultTemplate = templates.find((tpl) => tpl.isDefault) || null;
+  const shopLogoUrl = resolveAssetUrl(shop?.billSettings?.logoUrl);
+  const accentColor = shop?.billSettings?.accentColor || "#0f766e";
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={{ "--primary": accentColor }}>
       <header className="app-header">
         <div className="header-left">
           <button
@@ -136,7 +138,17 @@ export default function App() {
           >
             <Menu size={20} />
           </button>
-          <span className="header-brand">🧾 {shop.name}</span>
+          <div className="shop-avatar">
+            {shopLogoUrl ? (
+              <img src={shopLogoUrl} alt={shop.name} />
+            ) : (
+              <span>{(shop.name || "S").slice(0, 1).toUpperCase()}</span>
+            )}
+          </div>
+          <div>
+            <div className="header-brand">{shop.name}</div>
+            <div className="header-sub">{shop.gstEnabled && shop.gstin ? `GSTIN: ${shop.gstin}` : shop.phone}</div>
+          </div>
           <span className="role-pill">{user.role}</span>
         </div>
         <div className="header-right">
@@ -156,37 +168,55 @@ export default function App() {
         )}
 
         <aside className={`app-sidebar ${drawerOpen ? "open" : ""}`}>
-          <div className="sidebar-head">
-            <span className="brand-badge">🧾 {t("appName")}</span>
-            <button
-              type="button"
-              className="btn-ghost-sm drawer-close-btn"
-              onClick={() => setDrawerOpen(false)}
-              aria-label="Close menu"
-            >
-              <X size={18} />
-            </button>
-          </div>
+          <div>
+            <div className="sidebar-head">
+              <span className="brand-badge">🧾 {t("appName")}</span>
+              <button
+                type="button"
+                className="btn-ghost-sm drawer-close-btn"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
 
-          <nav className="sidebar-nav">
-            {navItems.map((n) => {
-              const Icon = n.icon;
-              return (
-                <button
-                  key={n.id}
-                  type="button"
-                  className={`nav-btn ${tab === n.id ? "active" : ""}`}
-                  onClick={() => {
-                    setTab(n.id);
-                    setDrawerOpen(false);
-                  }}
-                >
-                  <Icon size={18} />
-                  <span>{n.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+            <div className="sidebar-shop-card">
+              <div className="shop-avatar lg">
+                {shopLogoUrl ? (
+                  <img src={shopLogoUrl} alt={shop.name} />
+                ) : (
+                  <span>{(shop.name || "S").slice(0, 1).toUpperCase()}</span>
+                )}
+              </div>
+              <div className="sidebar-shop-info">
+                <div className="sidebar-shop-name">{shop.name}</div>
+                <div className="muted" style={{ margin: 0, fontSize: 11 }}>
+                  {shop.gstEnabled ? "GST Registered" : "Simple Billing"}
+                </div>
+              </div>
+            </div>
+
+            <nav className="sidebar-nav">
+              {navItems.map((n) => {
+                const Icon = n.icon;
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    className={`nav-btn ${tab === n.id ? "active" : ""}`}
+                    onClick={() => {
+                      setTab(n.id);
+                      setDrawerOpen(false);
+                    }}
+                  >
+                    <Icon size={18} />
+                    <span>{n.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
 
           <div className="sidebar-footer">
             <div className="muted" style={{ marginBottom: 6 }}>

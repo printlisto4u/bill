@@ -709,3 +709,126 @@ input, select, textarea, button {
 @media (max-width: 860px) {
   .kpi-grid { grid-template-columns: 1fr 1fr; }
 }
+
+/* Premium SaaS Polish & Shop Logo Avatar */
+body {
+  background: radial-gradient(circle at top right, #ecfdf5 0%, #f8fafc 45%, #f1f5f9 100%);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+.app-header {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  padding: 10px 20px;
+}
+.header-brand {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.header-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+.shop-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+.shop-avatar.lg {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.shop-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 2px;
+}
+.shop-avatar span {
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--primary);
+}
+.sidebar-shop-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.sidebar-shop-name {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.25;
+}
+.app-sidebar {
+  background: rgba(255, 255, 255, 0.96);
+  border-right: 1px solid rgba(226, 232, 240, 0.9);
+  padding: 16px 14px;
+}
+.sidebar-nav .nav-btn {
+  border-radius: 10px;
+  transition: all 0.15s ease;
+  color: #475569;
+}
+.sidebar-nav .nav-btn:hover {
+  background: #f1f5f9;
+  color: var(--text);
+}
+.sidebar-nav .nav-btn.active {
+  background: #f0fdfa;
+  color: var(--primary);
+  border-color: #99f6e4;
+  box-shadow: 0 1px 2px rgba(15, 118, 110, 0.08);
+}
+.card {
+  border-radius: 16px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+  padding: 20px;
+}
+.btn-primary-lg, .btn-primary-sm {
+  background: linear-gradient(135deg, var(--primary) 0%, #0d9488 100%);
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.25);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.btn-primary-lg:hover:not(:disabled), .btn-primary-sm:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.3);
+}
+.field input:focus, .field select:focus, .field textarea:focus,
+.filter-select:focus, .filter-input:focus, .search-sm:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+}
+.kpi-val, .total-big, .bill-list-row b {
+  font-variant-numeric: tabular-nums;
+}
+.bill-list-row {
+  border-radius: 12px;
+  transition: all 0.15s ease;
+}
+.bill-list-row:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+.bill-sheet, .overlay-sheet {
+  border-radius: 6px;
+  box-shadow: 0 12px 36px -8px rgba(15, 23, 42, 0.14);
+}
