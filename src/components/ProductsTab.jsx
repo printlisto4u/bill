@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Upload, Download, Trash2, Edit2 } from "lucide-react";
+import { Upload, Download, Trash2, Edit2, Plus, Package } from "lucide-react";
 import { api } from "../api.js";
 import { formatINR, fromPaise, toPaise } from "../utils/money.js";
 import PaginationBar from "./PaginationBar.jsx";
@@ -29,6 +29,7 @@ export default function ProductsTab({ products, userRole, onReload }) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [importRes, setImportRes] = useState(null);
+  const [mobilePane, setMobilePane] = useState("list"); // list | form
   const fileRef = useRef(null);
 
   const categories = useMemo(
@@ -77,6 +78,7 @@ export default function ProductsTab({ products, userRole, onReload }) {
       }
       setForm(blank());
       setEditId(null);
+      setMobilePane("list");
       await onReload();
     } catch (e2) {
       setErr(e2.message);
@@ -124,8 +126,26 @@ export default function ProductsTab({ products, userRole, onReload }) {
   };
 
   return (
-    <div className="two-col">
-      <div className="stack-md">
+    <div className="stack-md">
+      <div className="mobile-pane-switch">
+        <button
+          type="button"
+          className={`subtab-btn ${mobilePane === "list" ? "active" : ""}`}
+          onClick={() => setMobilePane("list")}
+        >
+          <Package size={16} /> Items ({filtered.length})
+        </button>
+        <button
+          type="button"
+          className={`subtab-btn ${mobilePane === "form" ? "active" : ""}`}
+          onClick={() => setMobilePane("form")}
+        >
+          <Plus size={16} /> {editId ? t("common.edit") : t("products.add")}
+        </button>
+      </div>
+
+      <div className={`two-col mobile-col-${mobilePane}`}>
+      <div className="col-form stack-md">
         <form className="card stack-md" onSubmit={handleSubmit}>
           <h3>{editId ? t("common.edit") : t("products.add")}</h3>
           {err && <div className="alert-error">{err}</div>}
@@ -225,7 +245,7 @@ export default function ProductsTab({ products, userRole, onReload }) {
         {/* Bulk Excel / CSV Import */}
         <div className="card stack-md">
           <h4>{t("products.importBtn")}</h4>
-          <div className="row-gap">
+          <div className="row-gap" style={{ flexWrap: "wrap" }}>
             <button
               type="button"
               className="btn-secondary-lg"
@@ -261,7 +281,7 @@ export default function ProductsTab({ products, userRole, onReload }) {
         </div>
       </div>
 
-      <div className="card stack-md">
+      <div className="col-list card stack-md">
         <div className="row-between" style={{ flexWrap: "wrap" }}>
           <h3>
             {t("products.title")} ({filtered.length})
@@ -362,6 +382,7 @@ export default function ProductsTab({ products, userRole, onReload }) {
                         gstPercent: p.gstPercent ?? 0,
                         taxIncl: Boolean(p.taxIncl),
                       });
+                      setMobilePane("form");
                     }}
                   >
                     <Edit2 size={16} />
@@ -392,6 +413,7 @@ export default function ProductsTab({ products, userRole, onReload }) {
             setPage(1);
           }}
         />
+      </div>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@ import CustomersTab from "./components/CustomersTab.jsx";
 import ProductsTab from "./components/ProductsTab.jsx";
 import ShopSettingsTab from "./components/ShopSettingsTab.jsx";
 import CopyBillTab from "./components/CopyBillTab.jsx";
+import InstallAppBanner from "./components/InstallAppBanner.jsx";
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -235,6 +236,7 @@ export default function App() {
         </aside>
 
         <main className="app-main">
+          <InstallAppBanner />
           {tab === "billing" && (
             <BillingTab
               shop={shop}

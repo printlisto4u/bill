@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, resolveAssetUrl } from "../api.js";
 import BillPreview from "./BillPreview.jsx";
+import ScaledPreviewFrame from "./ScaledPreviewFrame.jsx";
 import { toPaise } from "../utils/money.js";
 
 const COLORS = ["#0f766e", "#c62828", "#1d4ed8", "#7c3aed", "#b45309", "#15803d"];
@@ -229,7 +230,7 @@ export default function SetupWizard({ shop, onComplete }) {
 
         {step === 4 && (
           <div className="preset-grid">
-            {["simple_shop", "glam_po", "detailed_4page_po"].map((p) => (
+            {["simple_shop", "star_printing", "glam_po", "detailed_4page_po"].map((p) => (
               <button
                 key={p}
                 type="button"
@@ -244,7 +245,9 @@ export default function SetupWizard({ shop, onComplete }) {
 
         {step === 5 && (
           <div className="wizard-preview-box">
-            <BillPreview shop={previewShop} invoice={previewInvoice} calc={SAMPLE_CALC} />
+            <ScaledPreviewFrame baseWidth={700}>
+              <BillPreview shop={previewShop} invoice={previewInvoice} calc={SAMPLE_CALC} />
+            </ScaledPreviewFrame>
           </div>
         )}
 

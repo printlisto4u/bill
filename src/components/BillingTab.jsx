@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Printer, Download, Lock, XCircle, Trash2, CheckCircle2, Eye, Edit3 } from "lucide-react";
+import { Plus, Printer, Download, Share2, Lock, XCircle, Trash2, CheckCircle2, Eye, Edit3 } from "lucide-react";
 import BillPreview from "./BillPreview.jsx";
 import OverlayBillPreview from "./OverlayBillPreview.jsx";
 import ScaledPreviewFrame from "./ScaledPreviewFrame.jsx";
 import BillsListPanel from "./BillsListPanel.jsx";
 import { api } from "../api.js";
-import { downloadDocumentPdf } from "../pdfExport.js";
+import { downloadDocumentPdf, shareDocumentPdf } from "../pdfExport.js";
 import { computeInvoicePaise, formatINR, fromPaise, toPaise } from "../utils/money.js";
 
-const blankItem = () => ({
+const blankItem = (defaultGst = 0) => ({
   _key: Math.random().toString(36).slice(2, 9),
   productId: null,
   name: "",
@@ -19,7 +19,7 @@ const blankItem = () => ({
   qty: 1,
   rateRupees: "",
   discPercent: 0,
-  gstPercent: 0,
+  gstPercent: defaultGst,
   taxIncl: false,
   saveToProducts: false,
 });
@@ -53,6 +53,7 @@ export default function BillingTab({
 
   const [itemQuery, setItemQuery] = useState("");
   const [items, setItems] = useState([]);
+  const [taxMode, setTaxMode] = useState("auto"); // auto | cgst_sgst | igst
   const [paidRupees, setPaidRupees] = useState("");
   const [notes, setNotes] = useState("");
   const [customFields, setCustomFields] = useState(
@@ -64,7 +65,7 @@ export default function BillingTab({
   const previewRef = useRef(null);
 
   const selectedCustomer = customers.find((c) => c._id === customerId) || null;
-  const isLocked = Boolean(editingInvoice?.cancelledAt || (editingInvoice?.isFinalized && editingInvoice?.type === "gst_invoice"));
+  const isLocked = Boolean(editingInvoice?.cancelledAt);
 
   const suggestions = useMemo(() => {
     const q = itemQuery.trim().toLowerCase();
@@ -102,10 +103,27 @@ export default function BillingTab({
         items: paiseItems,
         shopState: shop?.state,
         customerState: selectedCustomer?.state || walkInState,
+        shopStateCode: shop?.stateCode,
+        customerStateCode: selectedCustomer?.stateCode || walkInStateCode,
+        taxMode,
         gstEnabled: gstApplies,
       }),
-    [paiseItems, shop?.state, selectedCustomer?.state, walkInState, gstApplies]
+    [
+      paiseItems,
+      shop?.state,
+      shop?.stateCode,
+      selectedCustomer?.state,
+      selectedCustomer?.stateCode,
+      walkInState,
+      walkInStateCode,
+      taxMode,
+      gstApplies,
+    ]
   );
+
+  const applyGstToAllItems = (rate) => {
+    setItems((prev) => prev.map((it) => ({ ...it, gstPercent: rate })));
+  };
 
   const addProductItem = (p) => {
     setItems((prev) => [
@@ -129,7 +147,10 @@ export default function BillingTab({
   };
 
   const addCustomItem = () => {
-    setItems((prev) => [...prev, { ...blankItem(), name: itemQuery.trim() }]);
+    setItems((prev) => [
+      ...prev,
+      { ...blankItem(gstApplies ? 18 : 0), name: itemQuery.trim() },
+    ]);
     setItemQuery("");
   };
 
@@ -152,6 +173,7 @@ export default function BillingTab({
     setWalkInState("");
     setWalkInStateCode("");
     setItems([]);
+    setTaxMode("auto");
     setPaidRupees("");
     setNotes("");
     setCustomFields((shop?.billSettings?.customFields || []).map((f) => ({ ...f })));
@@ -227,10 +249,11 @@ export default function BillingTab({
               stateCode: walkInStateCode.trim(),
             },
         items: finalItems,
+        taxMode,
         paid: toPaise(paidRupees || 0),
         customFields: customFields.filter((f) => f.key?.trim()),
         notes,
-        isFinalized: finalize,
+        isFinalized: false,
       };
 
       let saved;
@@ -301,6 +324,7 @@ export default function BillingTab({
       }))
     );
     setPaidRupees(inv.paid ? String(fromPaise(inv.paid)) : "");
+    setTaxMode(inv.taxMode || "auto");
     setCustomFields(
       inv.customFields?.length
         ? inv.customFields.map((f) => ({ ...f }))
@@ -389,7 +413,7 @@ export default function BillingTab({
 
             {isLocked && (
               <div className="alert-warn">
-                <Lock size={16} /> {t("billing.finalizedLock")}
+                <Lock size={16} /> Cancelled bill cannot be edited.
               </div>
             )}
 
@@ -501,7 +525,7 @@ export default function BillingTab({
               <b>{t("billing.addItems")}</b>
               {!isLocked && (
                 <div className="autosuggest-wrap">
-                  <div className="row-gap">
+                  <div className="search-add-row">
                     <input
                       placeholder={t("billing.searchItem")}
                       value={itemQuery}
@@ -649,7 +673,7 @@ export default function BillingTab({
                 )}
               </div>
               {customFields.map((cf, idx) => (
-                <div key={idx} className="row-gap">
+                <div key={idx} className="kv-edit-row">
                   <input
                     disabled={isLocked}
                     placeholder="Key (e.g. PO No)"
@@ -683,16 +707,83 @@ export default function BillingTab({
               ))}
             </div>
 
-            {/* Step 4: Payment & Save */}
+            {/* Step 4: GST Type (CGST+SGST vs IGST) + Totals & Payment */}
+            {gstApplies && (
+              <div className="section-box">
+                <div className="row-between">
+                  <b>GST Type (CGST / SGST / IGST)</b>
+                  <small className="muted" style={{ margin: 0 }}>
+                    {calc.intra ? "CGST + SGST active" : "IGST active"}
+                  </small>
+                </div>
+                <div className="tax-mode-pills">
+                  {[
+                    { id: "auto", label: "Auto (State)" },
+                    { id: "cgst_sgst", label: "CGST + SGST" },
+                    { id: "igst", label: "IGST" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={isLocked}
+                      className={`pill-btn ${taxMode === opt.id ? "active" : ""}`}
+                      onClick={() => setTaxMode(opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="tax-rate-quick">
+                  <small className="muted" style={{ margin: 0 }}>Set GST % for all items:</small>
+                  <div className="status-pills">
+                    {[0, 5, 12, 18, 28].map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        disabled={isLocked}
+                        className="pill-btn"
+                        onClick={() => applyGstToAllItems(r)}
+                      >
+                        {r}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="section-box">
               <div className="row-between">
+                <span>Subtotal (Taxable)</span>
+                <b>{formatINR(calc.subtotal, { showDecimals: true })}</b>
+              </div>
+              {gstApplies && calc.taxBreakdown.cgst > 0 && (
+                <>
+                  <div className="row-between">
+                    <span>CGST</span>
+                    <span>{formatINR(calc.taxBreakdown.cgst, { showDecimals: true })}</span>
+                  </div>
+                  <div className="row-between">
+                    <span>SGST</span>
+                    <span>{formatINR(calc.taxBreakdown.sgst, { showDecimals: true })}</span>
+                  </div>
+                </>
+              )}
+              {gstApplies && calc.taxBreakdown.igst > 0 && (
+                <div className="row-between">
+                  <span>IGST</span>
+                  <span>{formatINR(calc.taxBreakdown.igst, { showDecimals: true })}</span>
+                </div>
+              )}
+              <div className="row-between" style={{ borderTop: "1px solid var(--border)", paddingTop: 6 }}>
                 <span>{t("billing.grandTotal")}</span>
-                <b className="total-big">{formatINR(calc.total)}</b>
+                <b className="total-big">{formatINR(calc.total, { showDecimals: true })}</b>
               </div>
               <label className="field">
                 <span>{t("billing.paidNow")}</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min="0"
                   step="any"
                   disabled={isLocked}
@@ -703,7 +794,7 @@ export default function BillingTab({
               </label>
               <div className="row-between">
                 <span>{t("billing.balance")}</span>
-                <b>{formatINR(Math.max(0, calc.total - toPaise(paidRupees || 0)))}</b>
+                <b>{formatINR(Math.max(0, calc.total - toPaise(paidRupees || 0)), { showDecimals: true })}</b>
               </div>
             </div>
 
@@ -718,19 +809,9 @@ export default function BillingTab({
                   {saving ? t("common.loading") : t("billing.saveBill")}
                 </button>
               )}
-              {!isLocked && docType === "gst_invoice" && (
-                <button
-                  type="button"
-                  className="btn-secondary-lg"
-                  disabled={saving}
-                  onClick={() => handleSave(true)}
-                >
-                  <CheckCircle2 size={18} /> {t("billing.finalize")}
-                </button>
-              )}
               {editingInvoice && !editingInvoice.cancelledAt && (
                 <button type="button" className="btn-danger-sm" onClick={handleCancelInvoice}>
-                  <XCircle size={16} /> {t("billing.cancelBill")}
+                  <XCircle size={16} /> Cancel Bill
                 </button>
               )}
               <button
@@ -745,6 +826,19 @@ export default function BillingTab({
               >
                 <Download size={18} /> {t("billing.downloadPdf")}
               </button>
+              <button
+                type="button"
+                className="btn-secondary-lg"
+                onClick={() =>
+                  shareDocumentPdf(
+                    previewRef.current,
+                    `${previewInvoiceObj.invoiceNumber}.pdf`,
+                    `${shop?.name || "Bill"} - ${previewInvoiceObj.invoiceNumber}`
+                  ).catch((e) => setErr(e.message))
+                }
+              >
+                <Share2 size={18} /> Share PDF
+              </button>
               <button type="button" className="btn-ghost-sm" onClick={() => window.print()}>
                 <Printer size={18} /> {t("billing.print")}
               </button>
@@ -757,16 +851,29 @@ export default function BillingTab({
                 type="button"
                 className="btn-primary-sm"
                 onClick={() =>
+                  shareDocumentPdf(
+                    previewRef.current,
+                    `${previewInvoiceObj.invoiceNumber}.pdf`,
+                    `${shop?.name || "Bill"} - ${previewInvoiceObj.invoiceNumber}`
+                  ).catch((e) => setErr(e.message))
+                }
+              >
+                <Share2 size={16} /> Share PDF
+              </button>
+              <button
+                type="button"
+                className="btn-secondary-sm"
+                onClick={() =>
                   downloadDocumentPdf(
                     previewRef.current,
                     `${previewInvoiceObj.invoiceNumber}.pdf`
                   )
                 }
               >
-                <Download size={16} /> {t("billing.downloadPdf")}
+                <Download size={16} /> PDF
               </button>
               <button type="button" className="btn-ghost-sm" onClick={() => window.print()}>
-                <Printer size={16} /> {t("billing.print")}
+                <Printer size={16} /> Print
               </button>
             </div>
             <ScaledPreviewFrame baseWidth={700}>

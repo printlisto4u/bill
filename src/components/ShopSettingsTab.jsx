@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Eye, Settings } from "lucide-react";
 import { api, resolveAssetUrl } from "../api.js";
 import BillPreview from "./BillPreview.jsx";
 import ScaledPreviewFrame from "./ScaledPreviewFrame.jsx";
@@ -58,6 +59,7 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [mobilePane, setMobilePane] = useState("form"); // form | preview
 
   if (userRole !== "owner") {
     return <div className="card alert-warn">{t("settings.ownerOnly")}</div>;
@@ -195,8 +197,26 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
   };
 
   return (
-    <div className="billing-grid">
-      <form className="card stack-md" onSubmit={handleSave}>
+    <div className="stack-md">
+      <div className="mobile-pane-switch">
+        <button
+          type="button"
+          className={`subtab-btn ${mobilePane === "form" ? "active" : ""}`}
+          onClick={() => setMobilePane("form")}
+        >
+          <Settings size={16} /> Edit Design
+        </button>
+        <button
+          type="button"
+          className={`subtab-btn ${mobilePane === "preview" ? "active" : ""}`}
+          onClick={() => setMobilePane("preview")}
+        >
+          <Eye size={16} /> Live Preview
+        </button>
+      </div>
+
+      <div className={`billing-grid mobile-pane-${mobilePane}`}>
+        <form className="billing-form card stack-md" onSubmit={handleSave}>
         <div className="row-between" style={{ flexWrap: "wrap" }}>
           <h3>{t("settings.title")}</h3>
           <button
@@ -531,7 +551,7 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
             </button>
           </div>
           {(form.billSettings.customFields || []).map((cf, idx) => (
-            <div key={idx} className="row-gap">
+            <div key={idx} className="kv-edit-row">
               <input
                 placeholder="Key (e.g. Vehicle No)"
                 value={cf.key}
@@ -653,6 +673,7 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloa
             calc={SAMPLE_CALC}
           />
         </ScaledPreviewFrame>
+      </div>
       </div>
     </div>
   );

@@ -1803,3 +1803,276 @@ html, body {
     padding: 0 !important;
   }
 }
+
+/* ================================================================
+   NATIVE MOBILE APP FORMS, INSTALL BANNER & TOUCH ERGONOMICS
+   ================================================================ */
+
+.install-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+}
+
+.install-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.install-banner-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.install-banner-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+
+.install-banner-sub {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+
+.install-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.install-ios-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.14);
+  padding: 6px 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.install-close-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.search-add-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+}
+
+.search-add-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-add-row button {
+  flex-shrink: 0;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.kv-edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+/* Prevent file inputs and selects from ever widening mobile forms */
+input[type="file"] {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px !important;
+  padding: 8px !important;
+}
+
+input, select, textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  /* Native Mobile 2-Pane Switcher for Customers & Products */
+  .two-col.mobile-col-list .col-form {
+    display: none;
+  }
+
+  .two-col.mobile-col-form .col-list {
+    display: none;
+  }
+
+  /* Ensure every form card & field stays cleanly within viewport */
+  .billing-form,
+  .col-form,
+  .col-list,
+  .section-box,
+  .item-card,
+  .field {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .field > span,
+  .section-box > b {
+    font-size: 13px;
+  }
+
+  .section-box {
+    padding: 12px 10px;
+  }
+
+  /* Stack key-value pairs cleanly on mobile so inputs stay generous */
+  .kv-edit-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+  }
+
+  .kv-edit-row input:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .kv-edit-row .btn-icon-danger {
+    min-width: 42px;
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Item card inputs clean 2-col touch grid with full-width GST when odd */
+  .item-nums-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .item-nums-row > label {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .item-nums-row > label:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Quick Add Customer stacks nicely */
+  .quick-add-box {
+    flex-direction: column;
+  }
+
+  .quick-add-box input,
+  .quick-add-box button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Wizard mobile polish */
+  .wizard-actions {
+    flex-direction: row;
+  }
+
+  .wizard-actions > button {
+    flex: 1;
+  }
+
+  .wizard-head {
+    flex-wrap: wrap;
+  }
+
+  .preset-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Customers / Products search + category filter full width */
+  .col-list .row-between > .row-gap,
+  .col-list .search-sm {
+    width: 100%;
+  }
+
+  .col-list .row-between > .row-gap > select,
+  .col-list .row-between > .row-gap > input {
+    flex: 1;
+    min-width: 120px;
+  }
+
+  .install-banner {
+    flex-direction: row;
+    padding: 9px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .search-add-row {
+    flex-direction: column;
+  }
+
+  .search-add-row button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .mobile-preview-actions {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 6px;
+  }
+
+  .mobile-preview-actions button {
+    font-size: 12.5px;
+    padding: 8px 6px;
+  }
+}
+
+.tax-mode-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tax-mode-pills .pill-btn {
+  padding: 9px 6px;
+  text-align: center;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.tax-rate-quick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}

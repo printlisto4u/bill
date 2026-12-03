@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Trash2, Edit2 } from "lucide-react";
+import { Trash2, Edit2, Plus, Users } from "lucide-react";
 import { api } from "../api.js";
 import PaginationBar from "./PaginationBar.jsx";
 
@@ -16,6 +16,7 @@ export default function CustomersTab({ customers, userRole, onReload }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
+  const [mobilePane, setMobilePane] = useState("list"); // list | form
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -42,6 +43,7 @@ export default function CustomersTab({ customers, userRole, onReload }) {
       }
       setForm(blank());
       setEditId(null);
+      setMobilePane("list");
       await onReload();
     } catch (e2) {
       setErr(e2.message);
@@ -73,8 +75,26 @@ export default function CustomersTab({ customers, userRole, onReload }) {
   };
 
   return (
-    <div className="two-col">
-      <form className="card stack-md" onSubmit={handleSubmit}>
+    <div className="stack-md">
+      <div className="mobile-pane-switch">
+        <button
+          type="button"
+          className={`subtab-btn ${mobilePane === "list" ? "active" : ""}`}
+          onClick={() => setMobilePane("list")}
+        >
+          <Users size={16} /> Customers ({filtered.length})
+        </button>
+        <button
+          type="button"
+          className={`subtab-btn ${mobilePane === "form" ? "active" : ""}`}
+          onClick={() => setMobilePane("form")}
+        >
+          <Plus size={16} /> {editId ? t("common.edit") : t("customers.add")}
+        </button>
+      </div>
+
+      <div className={`two-col mobile-col-${mobilePane}`}>
+      <form className="col-form card stack-md" onSubmit={handleSubmit}>
         <h3>{editId ? t("common.edit") : t("customers.add")}</h3>
         {err && <div className="alert-error">{err}</div>}
         <label className="field">
@@ -145,7 +165,7 @@ export default function CustomersTab({ customers, userRole, onReload }) {
         </div>
       </form>
 
-      <div className="card stack-md">
+      <div className="col-list card stack-md">
         <div className="row-between" style={{ flexWrap: "wrap" }}>
           <h3>{t("customers.title")} ({filtered.length})</h3>
           <input
@@ -224,6 +244,7 @@ export default function CustomersTab({ customers, userRole, onReload }) {
                         state: c.state || "",
                         stateCode: c.stateCode || "",
                       });
+                      setMobilePane("form");
                     }}
                   >
                     <Edit2 size={16} />
@@ -254,6 +275,7 @@ export default function CustomersTab({ customers, userRole, onReload }) {
             setPage(1);
           }}
         />
+      </div>
       </div>
     </div>
   );

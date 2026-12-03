@@ -6,7 +6,7 @@ import { jsPDF } from "jspdf";
  * inside the given container element. Safely unscales mobile preview wrappers
  * during capture so exported PDFs are always full high-resolution A4.
  */
-export async function downloadDocumentPdf(containerEl, fileName = "Purchase_Order.pdf") {
+async function buildDocumentPdf(containerEl, fileName = "Purchase_Order.pdf") {
   if (!containerEl) throw new Error("Preview container not ready");
 
   // Temporarily ensure container is visible & unscaled on mobile viewports during capture
@@ -77,7 +77,8 @@ export async function downloadDocumentPdf(containerEl, fileName = "Purchase_Orde
     const safeName = String(fileName || "Invoice")
       .replace(/[^a-zA-Z0-9._-]+/g, "_")
       .replace(/^_+|_+$/g, "");
-    pdf.save(safeName.toLowerCase().endsWith(".pdf") ? safeName : `${safeName}.pdf`);
+    const finalName = safeName.toLowerCase().endsWith(".pdf") ? safeName : `${safeName}.pdf`;
+    return { pdf, finalName };
   } finally {
     if (scaledInner) {
       scaledInner.style.transform = prevTransform;
@@ -91,4 +92,30 @@ export async function downloadDocumentPdf(containerEl, fileName = "Purchase_Orde
       containerEl.style.width = "";
     }
   }
+}
+
+export async function downloadDocumentPdf(containerEl, fileName = "Purchase_Order.pdf") {
+  const { pdf, finalName } = await buildDocumentPdf(containerEl, fileName);
+  pdf.save(finalName);
+}
+
+/**
+ * Shares the generated PDF natively via mobile Share Sheet (WhatsApp, Email, Drive),
+ * falling back cleanly to normal download on desktop browsers without Web Share file support.
+ */
+export async function shareDocumentPdf(containerEl, fileName = "Invoice.pdf", shareTitle = "Invoice PDF") {
+  const { pdf, finalName } = await buildDocumentPdf(containerEl, fileName);
+  const blob = pdf.output("blob");
+  const file = new File([blob], finalName, { type: "application/pdf" });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    await navigator.share({
+      title: shareTitle,
+      text: shareTitle,
+      files: [file],
+    });
+    return { shared: true };
+  }
+  pdf.save(finalName);
+  return { shared: false };
 }

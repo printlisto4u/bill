@@ -58,9 +58,7 @@ export default function BillsListPanel({ userRole, onSelectInvoice, onReloadPare
     if (!checked) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(
-        items.filter((i) => !(i.isFinalized && i.type === "gst_invoice")).map((i) => i._id)
-      );
+      setSelectedIds(items.map((i) => i._id));
     }
   };
 
@@ -225,7 +223,7 @@ export default function BillsListPanel({ userRole, onSelectInvoice, onReloadPare
           <label className="check-row-sm">
             <input
               type="checkbox"
-              checked={selectedIds.length > 0 && selectedIds.length === items.filter((i) => !(i.isFinalized && i.type === "gst_invoice")).length}
+              checked={selectedIds.length > 0 && selectedIds.length === items.length}
               onChange={(e) => toggleSelectAll(e.target.checked)}
             />
             <span>Select All ({selectedIds.length} selected)</span>
@@ -247,7 +245,7 @@ export default function BillsListPanel({ userRole, onSelectInvoice, onReloadPare
         ) : (
           <div className="list-cards">
             {items.map((inv) => {
-              const locked = inv.isFinalized && inv.type === "gst_invoice";
+              const locked = false;
               return (
                 <div
                   key={inv._id}
