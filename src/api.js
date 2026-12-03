@@ -66,8 +66,7 @@ async function req(path, options = {}) {
 
 export const api = {
   // Auth
-  requestOtp: (payload) => req("/auth/request-otp", { method: "POST", body: JSON.stringify(payload) }),
-  verifyOtp: (payload) => req("/auth/verify-otp", { method: "POST", body: JSON.stringify(payload) }),
+  login: (payload) => req("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
   logout: () => req("/auth/logout", { method: "POST" }),
   me: () => req("/auth/me"),
   updateLanguage: (language) =>

@@ -35,11 +35,7 @@
     "phonePlaceholder": "जैसे 9876543210",
     "shopNameLabel": "दुकान का नाम (नए खाते के लिए)",
     "shopNamePlaceholder": "जैसे शर्मा स्टेशनरी",
-    "sendOtp": "OTP भेजें",
-    "otpLabel": "6 अंकों का OTP डालें",
-    "verifyOtp": "सत्यापित करें व लॉगिन करें",
-    "changePhone": "नंबर बदलें",
-    "devOtpHint": "Dev OTP (सर्वर पर भी लॉग है):",
+    "loginBtn": "लॉगिन करें और बिलिंग शुरू करें",
     "logout": "लॉगआउट"
   },
   "wizard": {

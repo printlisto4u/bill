@@ -35,11 +35,7 @@
     "phonePlaceholder": "e.g. 9876543210",
     "shopNameLabel": "Shop Name (for new account)",
     "shopNamePlaceholder": "e.g. Sharma Stationery",
-    "sendOtp": "Send OTP",
-    "otpLabel": "Enter 6-digit OTP",
-    "verifyOtp": "Verify & Login",
-    "changePhone": "Change Number",
-    "devOtpHint": "Dev OTP (also logged on server):",
+    "loginBtn": "Login & Start Billing",
     "logout": "Logout"
   },
   "wizard": {
