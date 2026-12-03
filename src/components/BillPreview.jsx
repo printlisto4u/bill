@@ -73,6 +73,7 @@ export default function BillPreview({ shop, invoice, calc }) {
   const logoSrc = resolveAssetUrl(settings.logoUrl);
   const sigSrc = resolveAssetUrl(settings.signatureUrl);
   const stampSrc = resolveAssetUrl(settings.stampUrl);
+  const qrImgSrc = resolveAssetUrl(settings.qrImageUrl);
   const signatories = settings.signatories || [];
   const extraPages = (settings.extraPages || []).filter(
     (p) => (p.title || "").trim() || (p.content || "").trim()
@@ -321,9 +322,13 @@ export default function BillPreview({ shop, invoice, calc }) {
             )}
           </div>
 
-          {settings.showUpiQr && upiString && (
+          {settings.showUpiQr && (qrImgSrc || upiString) && (
             <div className="bill-qr-box">
-              <QRCodeSVG value={upiString} size={72} />
+              {qrImgSrc ? (
+                <img src={qrImgSrc} alt="Payment QR" style={{ width: 72, height: 72, objectFit: "contain" }} />
+              ) : (
+                <QRCodeSVG value={upiString} size={72} />
+              )}
               <div className="qr-lbl">Scan &amp; Pay (UPI)</div>
             </div>
           )}

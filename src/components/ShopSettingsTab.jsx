@@ -13,7 +13,7 @@ const SAMPLE_CALC = {
   total: 23600,
 };
 
-export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
+export default function ShopSettingsTab({ shop, userRole, onShopUpdated, onReloadAll }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({
     name: shop?.name || "",
@@ -34,6 +34,7 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
       paperSize: shop?.billSettings?.paperSize || "A4",
       printLanguage: shop?.billSettings?.printLanguage || "both",
       upiId: shop?.billSettings?.upiId || "",
+      qrImageUrl: shop?.billSettings?.qrImageUrl || "",
       showUpiQr: shop?.billSettings?.showUpiQr ?? true,
       showBankDetails: shop?.billSettings?.showBankDetails ?? true,
       showSignature: shop?.billSettings?.showSignature ?? true,
@@ -165,10 +166,43 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
     }
   };
 
+  const handleSeedGlamSugga = async () => {
+    setSaving(true);
+    setErr("");
+    setMsg("");
+    try {
+      const res = await api.seedGlamSugga();
+      onShopUpdated(res.shop);
+      setForm((prev) => ({
+        ...prev,
+        gstEnabled: res.shop.gstEnabled,
+        gstin: res.shop.gstin || prev.gstin,
+        address: res.shop.address || prev.address,
+        billSettings: { ...prev.billSettings, ...(res.shop.billSettings || {}) },
+      }));
+      await onReloadAll?.();
+      setMsg(`Loaded Glam Sugga 4-Page PO preset & ${res.addedProducts} products!`);
+    } catch (e2) {
+      setErr(e2.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="billing-grid">
       <form className="card stack-md" onSubmit={handleSave}>
-        <h3>{t("settings.title")}</h3>
+        <div className="row-between" style={{ flexWrap: "wrap" }}>
+          <h3>{t("settings.title")}</h3>
+          <button
+            type="button"
+            className="btn-secondary-sm"
+            disabled={saving}
+            onClick={handleSeedGlamSugga}
+          >
+            ⚡ Load Glam Sugga Products &amp; 4-Page PO
+          </button>
+        </div>
         {err && <div className="alert-error">{err}</div>}
         {msg && <div className="alert-info">{msg}</div>}
 
@@ -279,14 +313,24 @@ export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
           </div>
         </div>
 
-        <label className="field">
-          <span>{t("settings.upiId")}</span>
-          <input
-            value={form.billSettings.upiId}
-            onChange={(e) => updSettings({ upiId: e.target.value })}
-            placeholder="shop@upi"
-          />
-        </label>
+        <div className="row-2">
+          <label className="field">
+            <span>{t("settings.upiId")}</span>
+            <input
+              value={form.billSettings.upiId}
+              onChange={(e) => updSettings({ upiId: e.target.value })}
+              placeholder="shop@upi"
+            />
+          </label>
+          <label className="field">
+            <span>Or Upload Payment QR Image</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => uploadImg("qrImageUrl", e.target.files?.[0])}
+            />
+          </label>
+        </div>
 
         <div className="section-box">
           <b>Bank Details</b>

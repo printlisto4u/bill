@@ -85,6 +85,7 @@ export const api = {
     fd.append("file", file);
     return req("/shop/upload", { method: "POST", body: fd });
   },
+  seedGlamSugga: () => req("/shop/seed-glam-sugga", { method: "POST" }),
 
   // Customers
   listCustomers: (q = "") => req(`/customers${q ? `?q=${encodeURIComponent(q)}` : ""}`),

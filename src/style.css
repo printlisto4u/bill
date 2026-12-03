@@ -949,3 +949,14 @@ html, body {
     display: none !important;
   }
 }
+
+/* Sticky Live Preview with Internal Scroll on Desktop */
+@media (min-width: 861px) {
+  .billing-preview {
+    position: sticky;
+    top: 72px;
+    max-height: calc(100vh - 92px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+}

@@ -266,6 +266,7 @@ export default function App() {
               shop={shop}
               userRole={user.role}
               onShopUpdated={(updated) => setShop(updated)}
+              onReloadAll={loadShopData}
             />
           )}
         </main>
