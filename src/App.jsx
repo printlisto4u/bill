@@ -270,6 +270,24 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* Native Mobile Bottom Tab Bar */}
+      <nav className="mobile-bottom-bar" aria-label="Mobile Navigation">
+        {navItems.map((n) => {
+          const Icon = n.icon;
+          return (
+            <button
+              key={n.id}
+              type="button"
+              className={`m-tab-btn ${tab === n.id ? "active" : ""}`}
+              onClick={() => setTab(n.id)}
+            >
+              <Icon size={20} />
+              <span>{n.label.split("/")[0].trim()}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }
