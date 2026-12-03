@@ -1,0 +1,254 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api, resolveAssetUrl } from "../api.js";
+import BillPreview from "./BillPreview.jsx";
+import { toPaise } from "../utils/money.js";
+
+const SAMPLE_CALC = {
+  items: [
+    { name: "Sample Item", nameHindi: "नमूना सामान", hsn: "4802", qty: 2, unit: "Nos", rate: 10000, gstPercent: 18, total: 23600 },
+  ],
+  subtotal: 20000,
+  taxBreakdown: { cgst: 1800, sgst: 1800, igst: 0, totalTax: 3600 },
+  total: 23600,
+};
+
+export default function ShopSettingsTab({ shop, userRole, onShopUpdated }) {
+  const { t } = useTranslation();
+  const [form, setForm] = useState({
+    name: shop?.name || "",
+    tagline: shop?.tagline || "",
+    phone: shop?.phone || "",
+    address: shop?.address || "",
+    state: shop?.state || "Maharashtra",
+    gstEnabled: Boolean(shop?.gstEnabled),
+    gstin: shop?.gstin || "",
+    billSettings: {
+      preset: shop?.billSettings?.preset || "simple_shop",
+      logoUrl: shop?.billSettings?.logoUrl || "",
+      signatureUrl: shop?.billSettings?.signatureUrl || "",
+      stampUrl: shop?.billSettings?.stampUrl || "",
+      accentColor: shop?.billSettings?.accentColor || "#0f766e",
+      fontSize: shop?.billSettings?.fontSize || "md",
+      paperSize: shop?.billSettings?.paperSize || "A4",
+      printLanguage: shop?.billSettings?.printLanguage || "both",
+      upiId: shop?.billSettings?.upiId || "",
+      showUpiQr: shop?.billSettings?.showUpiQr ?? true,
+      showBankDetails: shop?.billSettings?.showBankDetails ?? true,
+      showSignature: shop?.billSettings?.showSignature ?? true,
+      showStamp: shop?.billSettings?.showStamp ?? false,
+      footerText: shop?.billSettings?.footerText || "",
+      terms: shop?.billSettings?.terms || [],
+      bank: shop?.billSettings?.bank || {},
+      columns: shop?.billSettings?.columns || { hsn: true, discount: false, gst: true, unit: true },
+    },
+  });
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+
+  if (userRole !== "owner") {
+    return <div className="card alert-warn">{t("settings.ownerOnly")}</div>;
+  }
+
+  const updSettings = (patch) =>
+    setForm((p) => ({ ...p, billSettings: { ...p.billSettings, ...patch } }));
+
+  const updCol = (k, val) =>
+    updSettings({ columns: { ...form.billSettings.columns, [k]: val } });
+
+  const uploadImg = async (field, file) => {
+    if (!file) return;
+    try {
+      const { url } = await api.uploadAsset(file);
+      updSettings({ [field]: url });
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setErr("");
+    setMsg("");
+    try {
+      const updated = await api.updateShop(form);
+      onShopUpdated(updated);
+      setMsg(t("settings.saved"));
+    } catch (e2) {
+      setErr(e2.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="billing-grid">
+      <form className="card stack-md" onSubmit={handleSave}>
+        <h3>{t("settings.title")}</h3>
+        {err && <div className="alert-error">{err}</div>}
+        {msg && <div className="alert-info">{msg}</div>}
+
+        <label className="field">
+          <span>Shop Name</span>
+          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>Phone</span>
+          <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        </label>
+        <label className="field">
+          <span>Address</span>
+          <textarea
+            rows={2}
+            value={form.address}
+            onChange={(e) => setForm({ ...form, address: e.target.value })}
+          />
+        </label>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={form.gstEnabled}
+            onChange={(e) => setForm({ ...form, gstEnabled: e.target.checked })}
+          />
+          <span>{t("wizard.gstToggle")}</span>
+        </label>
+        {form.gstEnabled && (
+          <label className="field">
+            <span>GSTIN</span>
+            <input
+              value={form.gstin}
+              onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+            />
+          </label>
+        )}
+
+        <hr />
+
+        <label className="field">
+          <span>{t("settings.preset")}</span>
+          <select
+            value={form.billSettings.preset}
+            onChange={(e) => updSettings({ preset: e.target.value })}
+          >
+            <option value="simple_shop">{t("settings.presets.simple_shop")}</option>
+            <option value="glam_po">{t("settings.presets.glam_po")}</option>
+            <option value="detailed_4page_po">{t("settings.presets.detailed_4page_po")}</option>
+          </select>
+        </label>
+
+        <div className="row-2">
+          <label className="field">
+            <span>{t("settings.paperSize")}</span>
+            <select
+              value={form.billSettings.paperSize}
+              onChange={(e) => updSettings({ paperSize: e.target.value })}
+            >
+              <option value="A4">A4</option>
+              <option value="A5">A5</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>{t("settings.printLang")}</span>
+            <select
+              value={form.billSettings.printLanguage}
+              onChange={(e) => updSettings({ printLanguage: e.target.value })}
+            >
+              <option value="both">English + हिंदी</option>
+              <option value="en">English</option>
+              <option value="hi">हिंदी</option>
+            </select>
+          </label>
+        </div>
+
+        <label className="field">
+          <span>Accent Color</span>
+          <input
+            type="color"
+            value={form.billSettings.accentColor}
+            onChange={(e) => updSettings({ accentColor: e.target.value })}
+          />
+        </label>
+
+        <div>
+          <div className="field-lbl">{t("settings.columns")}</div>
+          <div className="row-gap" style={{ flexWrap: "wrap" }}>
+            {["hsn", "unit", "discount", "gst"].map((col) => (
+              <label key={col} className="check-row-sm">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.billSettings.columns[col])}
+                  onChange={(e) => updCol(col, e.target.checked)}
+                />
+                <span>{col.toUpperCase()}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <label className="field">
+          <span>{t("settings.upiId")}</span>
+          <input
+            value={form.billSettings.upiId}
+            onChange={(e) => updSettings({ upiId: e.target.value })}
+            placeholder="shop@upi"
+          />
+        </label>
+
+        <div className="row-2">
+          <label className="field">
+            <span>Logo</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => uploadImg("logoUrl", e.target.files?.[0])}
+            />
+            {form.billSettings.logoUrl && (
+              <img
+                src={resolveAssetUrl(form.billSettings.logoUrl)}
+                alt="Logo"
+                style={{ height: 36, objectFit: "contain" }}
+              />
+            )}
+          </label>
+          <label className="field">
+            <span>Signature</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => uploadImg("signatureUrl", e.target.files?.[0])}
+            />
+          </label>
+        </div>
+
+        <label className="field">
+          <span>{t("settings.terms")}</span>
+          <textarea
+            rows={3}
+            value={(form.billSettings.terms || []).join("\n")}
+            onChange={(e) => updSettings({ terms: e.target.value.split("\n") })}
+          />
+        </label>
+
+        <button type="submit" className="btn-primary-lg" disabled={saving}>
+          {saving ? t("common.loading") : t("settings.save")}
+        </button>
+      </form>
+
+      <div className="billing-preview">
+        <BillPreview
+          shop={{ ...shop, ...form }}
+          invoice={{
+            invoiceNumber: "BILL-0001",
+            date: new Date(),
+            type: form.gstEnabled ? "gst_invoice" : "simple_bill",
+            customerSnapshot: { name: "Sample Customer", phone: "9876543210" },
+            paid: toPaise(100),
+          }}
+          calc={SAMPLE_CALC}
+        />
+      </div>
+    </div>
+  );
+}

@@ -1,847 +1,630 @@
 import { useMemo, useRef, useState } from "react";
-import InvoicePreview from "./InvoicePreview.jsx";
-import GlamSuggaPreview from "./GlamSuggaPreview.jsx";
-import { GST_RATES, STATES, UNITS } from "../data.js";
-import { calcLine, compute, fmtDate, inr, uid } from "../utils.js";
+import { useTranslation } from "react-i18next";
+import { Plus, Printer, Download, Lock, XCircle, Trash2, CheckCircle2 } from "lucide-react";
+import BillPreview from "./BillPreview.jsx";
+import OverlayBillPreview from "./OverlayBillPreview.jsx";
+import { api } from "../api.js";
 import { downloadDocumentPdf } from "../pdfExport.js";
+import { computeInvoicePaise, fmtDateIN, formatINR, fromPaise, toPaise } from "../utils/money.js";
 
-const lineFromProduct = (p, qty = 1) => ({
-  id: uid(),
-  pid: p._id || p.id,
-  name: p.name,
-  code: p.code || "",
-  category: p.category || "ACCESSORIES",
-  categoryKey: p.categoryKey || "",
-  hsn: p.hsn || "8415",
-  unit: p.unit || "Nos",
-  qty,
-  rate: p.rate || 0,
-  disc: 0,
-  gst: p.gst ?? 18,
-  taxIncl: !!p.taxIncl,
-  italic: !!p.italic,
+const blankItem = () => ({
+  _key: Math.random().toString(36).slice(2, 9),
+  productId: null,
+  name: "",
+  nameHindi: "",
+  hsn: "",
+  unit: "Nos",
+  qty: 1,
+  rateRupees: "",
+  discPercent: 0,
+  gstPercent: 0,
+  taxIncl: false,
+  saveToProducts: false,
 });
 
 export default function BillingTab({
-  company,
-  templateType,
-  setTemplateType,
-  templateConfig,
-  buyer,
-  setBuyer,
-  vendor,
-  setVendor,
-  consignee,
-  setConsignee,
-  poMeta,
-  setPoMeta,
+  shop,
+  userRole,
+  customers,
   products,
-  lines,
-  setLines,
-  signatories,
-  setSignatories,
-  bills,
-  editingId,
-  setEditingId,
-  onSaveInvoice,
-  onDeleteInvoice,
-  onNewInvoice,
+  invoices,
+  defaultTemplate,
+  onReloadAll,
 }) {
-  const [view, setView] = useState("make"); // make | saved
-  const [pick, setPick] = useState("");
-  const [toast, setToast] = useState("");
+  const { t } = useTranslation();
+  const [subTab, setSubTab] = useState("make"); // make | list
+  const [editingInvoice, setEditingInvoice] = useState(null);
+
+  const defaultType = shop?.gstEnabled ? "gst_invoice" : "simple_bill";
+  const [docType, setDocType] = useState(defaultType);
+  const [customerId, setCustomerId] = useState("");
+  const [walkInName, setWalkInName] = useState("");
+  const [quickCustOpen, setQuickCustOpen] = useState(false);
+  const [quickCust, setQuickCust] = useState({ name: "", phone: "" });
+
+  const [itemQuery, setItemQuery] = useState("");
+  const [items, setItems] = useState([]);
+  const [paidRupees, setPaidRupees] = useState("");
+  const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
-  const [downloading, setDownloading] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
   const previewRef = useRef(null);
 
-  const flash = (m) => {
-    setToast(m);
-    setTimeout(() => setToast(""), 2600);
-  };
+  const selectedCustomer = customers.find((c) => c._id === customerId) || null;
+  const isLocked = Boolean(editingInvoice?.cancelledAt || (editingInvoice?.isFinalized && editingInvoice?.type === "gst_invoice"));
 
-  const calc = useMemo(
-    () => compute(buyer, vendor, lines, poMeta),
-    [buyer, vendor, lines, poMeta]
+  const suggestions = useMemo(() => {
+    const q = itemQuery.trim().toLowerCase();
+    if (!q) return products.slice(0, 6);
+    return products
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.nameHindi || "").toLowerCase().includes(q) ||
+          (p.code || "").toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [itemQuery, products]);
+
+  const paiseItems = useMemo(
+    () =>
+      items.map((it) => ({
+        ...it,
+        rate: toPaise(it.rateRupees || 0),
+        qty: Number(it.qty) || 1,
+        discPercent: Number(it.discPercent) || 0,
+        gstPercent: Number(it.gstPercent) || 0,
+      })),
+    [items]
   );
 
-  const isGlam = templateType === "glam_po";
+  const gstApplies =
+    docType === "gst_invoice" ||
+    docType === "credit_note" ||
+    (docType !== "simple_bill" && Boolean(shop?.gstEnabled));
 
-  const updBuyer = (k) => (e) => setBuyer({ ...buyer, [k]: e.target.value });
-  const updVendor = (k) => (e) => setVendor({ ...vendor, [k]: e.target.value });
-  const updConsignee = (k) => (e) => setConsignee({ ...consignee, [k]: e.target.value });
-  const updMeta = (k) => (e) => {
-    const val = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    setPoMeta({ ...poMeta, [k]: val });
-  };
+  const calc = useMemo(
+    () =>
+      computeInvoicePaise({
+        items: paiseItems,
+        shopState: shop?.state,
+        customerState: selectedCustomer?.state,
+        gstEnabled: gstApplies,
+      }),
+    [paiseItems, shop?.state, selectedCustomer?.state, gstApplies]
+  );
 
-  const updLine = (id, k, v) =>
-    setLines(lines.map((l) => (l.id === id ? { ...l, [k]: v } : l)));
-
-  const addPick = () => {
-    const p = products.find((x) => (x._id || x.id) === pick);
-    if (!p) return;
-    setLines([...lines, lineFromProduct(p, 1)]);
-    setPick("");
-  };
-
-  const addCustomLine = () => {
-    setLines([
-      ...lines,
+  const addProductItem = (p) => {
+    setItems((prev) => [
+      ...prev,
       {
-        id: uid(),
-        name: "",
-        code: "",
-        category: isGlam ? "ACCESSORIES" : "C. Accessories",
-        categoryKey: isGlam ? "C." : "",
-        hsn: "8415",
-        unit: "Nos",
+        _key: Math.random().toString(36).slice(2, 9),
+        productId: p._id,
+        name: p.name,
+        nameHindi: p.nameHindi || "",
+        hsn: p.hsn || "",
+        unit: p.unit || "Nos",
         qty: 1,
-        rate: 0,
-        disc: 0,
-        gst: 18,
-        taxIncl: false,
-        italic: false,
+        rateRupees: String(fromPaise(p.rate)),
+        discPercent: 0,
+        gstPercent: p.gstPercent ?? 0,
+        taxIncl: Boolean(p.taxIncl),
+        saveToProducts: false,
       },
     ]);
+    setItemQuery("");
   };
 
-  const termsList = Array.isArray(poMeta.terms) ? poMeta.terms : [];
-  const updTerm = (idx, value) => {
-    const next = [...termsList];
-    next[idx] = value;
-    setPoMeta({ ...poMeta, terms: next });
-  };
-  const addTerm = () => {
-    setPoMeta({
-      ...poMeta,
-      terms: [...termsList, `${termsList.length + 1}. `],
-    });
-  };
-  const removeTerm = (idx) => {
-    setPoMeta({
-      ...poMeta,
-      terms: termsList.filter((_, i) => i !== idx),
-    });
+  const addCustomItem = () => {
+    setItems((prev) => [...prev, { ...blankItem(), name: itemQuery.trim() }]);
+    setItemQuery("");
   };
 
-  const catalogCategories = [...new Set(products.map((p) => p.category || "Other"))];
+  const updItem = (key, field, val) => {
+    setItems((prev) => prev.map((it) => (it._key === key ? { ...it, [field]: val } : it)));
+  };
 
-  const handleSave = async () => {
-    if (!buyer.name?.trim()) return flash("Company name is required");
-    setSaving(true);
+  const removeItem = (key) => {
+    setItems((prev) => prev.filter((it) => it._key !== key));
+  };
+
+  const resetForm = () => {
+    setEditingInvoice(null);
+    setDocType(defaultType);
+    setCustomerId("");
+    setWalkInName("");
+    setItems([]);
+    setPaidRupees("");
+    setNotes("");
+    setErr("");
+  };
+
+  const handleQuickAddCustomer = async () => {
+    if (!quickCust.name.trim()) return;
     try {
+      const created = await api.createCustomer(quickCust);
+      setCustomerId(created._id);
+      setQuickCust({ name: "", phone: "" });
+      setQuickCustOpen(false);
+      await onReloadAll();
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const handleSave = async (finalize = false) => {
+    if (!items.length || items.every((i) => !i.name.trim())) {
+      setErr("Add at least one item");
+      return;
+    }
+    setSaving(true);
+    setErr("");
+    setMsg("");
+    try {
+      // Save any custom items marked "Save to items list"
+      const finalItems = [];
+      for (const it of items) {
+        if (!it.name.trim()) continue;
+        let productId = it.productId;
+        const ratePaise = toPaise(it.rateRupees || 0);
+        if (!productId && it.saveToProducts) {
+          const createdProd = await api.createProduct({
+            name: it.name.trim(),
+            nameHindi: it.nameHindi || "",
+            hsn: it.hsn || "",
+            unit: it.unit || "Nos",
+            rate: ratePaise,
+            gstPercent: Number(it.gstPercent) || 0,
+            taxIncl: Boolean(it.taxIncl),
+          });
+          productId = createdProd._id;
+        }
+        finalItems.push({
+          productId: productId || null,
+          name: it.name.trim(),
+          nameHindi: it.nameHindi || "",
+          hsn: it.hsn || "",
+          unit: it.unit || "Nos",
+          qty: Number(it.qty) || 1,
+          rate: ratePaise,
+          discPercent: Number(it.discPercent) || 0,
+          gstPercent: Number(it.gstPercent) || 0,
+          taxIncl: Boolean(it.taxIncl),
+        });
+      }
+
       const payload = {
-        templateType,
-        invoiceNumber: poMeta.poNumber || "",
-        invoiceDate: poMeta.poDate || new Date().toISOString().slice(0, 10),
-        documentTitle: templateConfig?.documentTitle || "PURCHASE ORDER",
-        buyer,
-        vendor,
-        consignee,
-        poMeta,
-        signatories,
-        lines,
-        total: isGlam ? calc.partATotal : calc.grandTotal,
+        type: docType,
+        customerId: customerId || null,
+        customerSnapshot: selectedCustomer
+          ? undefined
+          : { name: walkInName.trim() || "Walk-in Customer" },
+        items: finalItems,
+        paid: toPaise(paidRupees || 0),
+        notes,
+        isFinalized: finalize,
       };
-      await onSaveInvoice(payload);
-      flash("Saved to MongoDB! ✔");
-    } catch (err) {
-      flash("Error: " + (err.message || "Failed to save"));
+
+      let saved;
+      if (editingInvoice) {
+        saved = await api.updateInvoice(editingInvoice._id, payload);
+      } else {
+        saved = await api.createInvoice(payload);
+      }
+      setEditingInvoice(saved);
+      setMsg(`Saved ${saved.invoiceNumber}!`);
+      await onReloadAll();
+    } catch (e) {
+      setErr(e.message);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDownloadPdf = async () => {
-    if (!previewRef.current) return;
-    setDownloading(true);
+  const handleCancelInvoice = async () => {
+    if (!editingInvoice || !confirm("Cancel this bill? A Credit Note will be created for finalized GST bills.")) return;
     try {
-      const baseName = `${buyer.name || "Company"}_${poMeta.poNumber || "PO"}`;
-      await downloadDocumentPdf(previewRef.current, `${baseName}.pdf`);
-      flash("PDF downloaded successfully! ✔");
-    } catch (err) {
-      console.error(err);
-      flash("PDF export failed: " + (err.message || "Try Print PDF"));
-    } finally {
-      setDownloading(false);
+      const res = await api.cancelInvoice(editingInvoice._id);
+      setEditingInvoice(res.invoice);
+      setMsg(res.creditNote ? `Cancelled & issued ${res.creditNote.invoiceNumber}` : "Bill cancelled");
+      await onReloadAll();
+    } catch (e) {
+      setErr(e.message);
     }
   };
 
-  const onOpenBill = (b) => {
-    if (b.templateType && setTemplateType) setTemplateType(b.templateType);
-    if (b.buyer) setBuyer(b.buyer);
-    if (b.vendor) setVendor(b.vendor);
-    if (b.consignee) setConsignee(b.consignee);
-    if (b.poMeta) setPoMeta(b.poMeta);
-    if (b.signatories?.length) setSignatories(b.signatories);
-    setLines(b.lines || []);
-    setEditingId(b._id || b.id);
-    setView("make");
-    flash(`Loaded: ${b.invoiceNumber || b.poMeta?.poNumber || "Invoice"}`);
-  };
-
-  const handleDeleteBill = async (id) => {
-    if (!confirm("Delete this saved invoice from MongoDB?")) return;
+  const handleDeleteInvoice = async (id) => {
+    if (!confirm("Delete this bill?")) return;
     try {
-      await onDeleteInvoice(id);
-      flash("Deleted saved invoice");
-    } catch (err) {
-      flash("Delete failed: " + err.message);
+      await api.deleteInvoice(id);
+      if (editingInvoice?._id === id) resetForm();
+      await onReloadAll();
+    } catch (e) {
+      setErr(e.message);
     }
   };
 
-  if (view === "saved") {
-    return (
-      <div className="page">
-        <div className="page-head">
-          <div>
-            <h1>Saved Invoices &amp; Purchase Orders — {company?.name}</h1>
-            <p>Persisted in MongoDB (`bill_saas`). Open any record to edit or download PDF.</p>
-          </div>
-          <div className="actions">
-            <button
-              className="btn"
-              onClick={() => {
-                onNewInvoice();
-                setView("make");
-              }}
-            >
-              + Create New
-            </button>
-            <button className="btn primary" onClick={() => setView("make")}>
-              ← Back to Editor
-            </button>
-          </div>
-        </div>
-        <div className="card">
-          <table className="grid-tbl">
-            <thead>
-              <tr>
-                <th>PO / Ref No.</th>
-                <th>Date</th>
-                <th>To / Counterparty</th>
-                <th>Template</th>
-                <th className="r">Grand Total</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {bills.map((x) => {
-                const bid = x._id || x.id;
-                return (
-                  <tr key={bid}>
-                    <td>
-                      <b>{x.invoiceNumber || x.poMeta?.poNumber || "—"}</b>
-                      {x.isDemoSeed && <span className="pill-seed">Demo Seed</span>}
-                    </td>
-                    <td>{fmtDate(x.invoiceDate || x.poMeta?.poDate)}</td>
-                    <td>{x.poMeta?.toParty || x.vendor?.name || "—"}</td>
-                    <td>
-                      <span className="sig-badge">
-                        {x.templateType === "glam_po" ? "1-Page BOQ" : "4-Page PO"}
-                      </span>
-                    </td>
-                    <td className="r bold">{inr(x.total)}</td>
-                    <td className="nowrap">
-                      <button className="btn sm primary" onClick={() => onOpenBill(x)}>
-                        Open / PDF
-                      </button>{" "}
-                      <button className="btn sm danger" onClick={() => handleDeleteBill(bid)}>
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {!bills.length && (
-            <p className="hint">No saved invoices yet for this company. Save one from the editor!</p>
-          )}
-        </div>
-      </div>
+  const loadInvoice = (inv) => {
+    setEditingInvoice(inv);
+    setDocType(inv.type);
+    setCustomerId(inv.customerId || "");
+    setWalkInName(inv.customerId ? "" : inv.customerSnapshot?.name || "");
+    setItems(
+      (inv.items || []).map((it) => ({
+        _key: Math.random().toString(36).slice(2, 9),
+        productId: it.productId || null,
+        name: it.name,
+        nameHindi: it.nameHindi || "",
+        hsn: it.hsn || "",
+        unit: it.unit || "Nos",
+        qty: it.qty,
+        rateRupees: String(fromPaise(it.rate)),
+        discPercent: it.discPercent || 0,
+        gstPercent: it.gstPercent || 0,
+        taxIncl: Boolean(it.taxIncl),
+        saveToProducts: false,
+      }))
     );
-  }
+    setPaidRupees(inv.paid ? String(fromPaise(inv.paid)) : "");
+    setNotes(inv.notes || "");
+    setSubTab("make");
+  };
+
+  const previewInvoiceObj = {
+    invoiceNumber: editingInvoice?.invoiceNumber || "DRAFT",
+    date: editingInvoice?.date || new Date(),
+    type: docType,
+    customerSnapshot: selectedCustomer || { name: walkInName || "Walk-in Customer" },
+    paid: toPaise(paidRupees || 0),
+    notes,
+  };
 
   return (
-    <div className="page wide">
-      <div className="page-head no-print">
-        <div>
-          <h1>
-            {buyer.name} — {templateConfig?.documentTitle || "Purchase Order"}
-          </h1>
-          <p>
-            Edit items, quantities, rates, and details below. The live PDF updates instantly and saves to MongoDB.
-          </p>
-        </div>
-        <div className="actions">
-          <div className="tpl-toggle-group" title="Switch PDF Format">
-            <button
-              type="button"
-              className={"btn sm" + (!isGlam ? " primary" : " ghost")}
-              onClick={() => setTemplateType("detailed_4page_po")}
-            >
-              4-Page PO
-            </button>
-            <button
-              type="button"
-              className={"btn sm" + (isGlam ? " primary" : " ghost")}
-              onClick={() => setTemplateType("glam_po")}
-            >
-              1-Page BOQ
-            </button>
-          </div>
-          <button className="btn" onClick={() => setView("saved")}>
-            Saved ({bills.length})
-          </button>
-          <button
-            className="btn ghost"
-            onClick={() => {
-              onNewInvoice();
-              flash("Started a new invoice draft");
-            }}
-          >
-            + New
-          </button>
-          <button className="btn primary" onClick={handleSave} disabled={saving}>
-            {saving ? "Saving..." : editingId ? "💾 Update in DB" : "💾 Save to DB"}
-          </button>
-          <button
-            className="btn"
-            style={{ background: "#0f172a", color: "#fff", borderColor: "#0f172a" }}
-            onClick={handleDownloadPdf}
-            disabled={downloading}
-          >
-            {downloading ? "Generating PDF..." : "⬇ Download PDF"}
-          </button>
-          <button className="btn" onClick={() => window.print()}>
-            🖨 Print PDF
-          </button>
-        </div>
+    <div className="stack-lg">
+      <div className="subtab-bar">
+        <button
+          type="button"
+          className={`subtab-btn ${subTab === "make" ? "active" : ""}`}
+          onClick={() => setSubTab("make")}
+        >
+          🧾 {t("billing.newBill")}
+        </button>
+        <button
+          type="button"
+          className={`subtab-btn ${subTab === "list" ? "active" : ""}`}
+          onClick={() => setSubTab("list")}
+        >
+          📋 {t("nav.bills")} ({invoices.length})
+        </button>
       </div>
 
-      <div className="layout">
-        {/* ================= LEFT FORM CONTROLS ================= */}
-        <section className="form no-print">
-          {isGlam ? (
-            <>
-              {/* 1. Glam Sugga Header & Recipient */}
-              <div className="card">
-                <h2>1. Document Header, Recipient &amp; Subject</h2>
-                <div className="grid2">
-                  <label>
-                    Top-Right Reference / PO No.
-                    <input value={poMeta.poNumber || ""} onChange={updMeta("poNumber")} />
-                  </label>
-                  <label>
-                    Printed Timestamp Line
-                    <input
-                      value={poMeta.printedAt || ""}
-                      onChange={updMeta("printedAt")}
-                      placeholder="Printed on 30-11-2026 at 18:10"
-                    />
-                  </label>
-                  <label>
-                    Top-Left Organization
-                    <input
-                      value={poMeta.topLeftOrg || ""}
-                      onChange={updMeta("topLeftOrg")}
-                      placeholder="e.g. FUJITSU GENERAL (INDIA) PRIVATE LIMITED"
-                    />
-                  </label>
-                  <label>
-                    Top-Left City
-                    <input
-                      value={poMeta.topLeftCity || ""}
-                      onChange={updMeta("topLeftCity")}
-                      placeholder="e.g. CHENNAI"
-                    />
-                  </label>
-                  <label>
-                    To Label
-                    <input value={poMeta.toHeading || "TO,"} onChange={updMeta("toHeading")} />
-                  </label>
-                  <label>
-                    To Party / Vendor
-                    <input
-                      value={poMeta.toParty || ""}
-                      onChange={updMeta("toParty")}
-                      placeholder="e.g. HVAC INDIA PVT LTD,PATNA"
-                    />
-                  </label>
-                  <label className="full">
-                    Subject Line
-                    <input
-                      value={poMeta.subject || ""}
-                      onChange={updMeta("subject")}
-                      placeholder="SUBJECT: FULL DUTY - VC5 & J4L SERIES"
-                    />
-                  </label>
-                  <label>
-                    Section No.
-                    <input value={poMeta.sectionRoman || "I"} onChange={updMeta("sectionRoman")} />
-                  </label>
-                  <label>
-                    Equipment Section Heading
-                    <input
-                      value={poMeta.equipmentHeading || ""}
-                      onChange={updMeta("equipmentHeading")}
-                    />
-                  </label>
-                  <label className="full">
-                    Sub-Heading
-                    <input
-                      value={poMeta.equipmentSubHeading || ""}
-                      onChange={updMeta("equipmentSubHeading")}
-                    />
-                  </label>
-                  <label className="full">
-                    Intro Description
-                    <textarea
-                      rows="2"
-                      value={poMeta.equipmentIntro || ""}
-                      onChange={updMeta("equipmentIntro")}
-                    />
-                  </label>
-                </div>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* 1. 4-Page Detailed PO Details */}
-              <div className="card">
-                <h2>1. Document &amp; PO Details</h2>
-                <div className="grid2">
-                  <label>
-                    PO Number
-                    <input value={poMeta.poNumber || ""} onChange={updMeta("poNumber")} />
-                  </label>
-                  <label>
-                    PO Date
-                    <input type="date" value={poMeta.poDate || ""} onChange={updMeta("poDate")} />
-                  </label>
-                  <label>
-                    PO Type
-                    <input value={poMeta.poType || ""} onChange={updMeta("poType")} />
-                  </label>
-                  <label>
-                    Revision No.
-                    <input value={poMeta.revisionNo || ""} onChange={updMeta("revisionNo")} />
-                  </label>
-                  <label className="full">
-                    Project Name
-                    <input value={poMeta.project || ""} onChange={updMeta("project")} />
-                  </label>
-                  <label>
-                    Make / Brand
-                    <input value={poMeta.make || ""} onChange={updMeta("make")} />
-                  </label>
-                  <label>
-                    Price Basis
-                    <input value={poMeta.priceBasis || ""} onChange={updMeta("priceBasis")} />
-                  </label>
-                  <label>
-                    Supply Type
-                    <input value={poMeta.supplyType || ""} onChange={updMeta("supplyType")} />
-                  </label>
-                  <label>
-                    Place of Supply
-                    <input value={poMeta.placeOfSupply || ""} onChange={updMeta("placeOfSupply")} />
-                  </label>
-                  <label>
-                    Offer Reference
-                    <input value={poMeta.offerRef || ""} onChange={updMeta("offerRef")} />
-                  </label>
-                  <label>
-                    Offer Date
-                    <input
-                      type="date"
-                      value={poMeta.offerDate || ""}
-                      onChange={updMeta("offerDate")}
-                    />
-                  </label>
-                </div>
-              </div>
+      {err && <div className="alert-error">{err}</div>}
+      {msg && <div className="alert-info">{msg}</div>}
 
-              {/* 2. Buyer, Vendor & Consignee (4-Page PO) */}
-              <div className="card">
-                <h2>2. Parties (Buyer, Vendor, Consignee)</h2>
-                <div className="grid2">
-                  <label className="full">
-                    Buyer Name
-                    <input value={buyer.name || ""} onChange={updBuyer("name")} />
-                  </label>
-                  <label>
-                    Buyer GSTIN
-                    <input value={buyer.gstin || ""} onChange={updBuyer("gstin")} />
-                  </label>
-                  <label>
-                    Buyer State
-                    <select value={buyer.state || "Bihar"} onChange={updBuyer("state")}>
-                      {STATES.map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="full">
-                    Buyer Address
-                    <textarea rows="2" value={buyer.addr || ""} onChange={updBuyer("addr")} />
-                  </label>
-
-                  <label className="full" style={{ borderTop: "1px solid #eee", paddingTop: 8 }}>
-                    Vendor / Supplier Name
-                    <input value={vendor.name || ""} onChange={updVendor("name")} />
-                  </label>
-                  <label>
-                    Vendor GSTIN
-                    <input value={vendor.gstin || ""} onChange={updVendor("gstin")} />
-                  </label>
-                  <label>
-                    Vendor Phone
-                    <input value={vendor.phone || ""} onChange={updVendor("phone")} />
-                  </label>
-                  <label className="full">
-                    Vendor Address
-                    <textarea rows="2" value={vendor.addr || ""} onChange={updVendor("addr")} />
-                  </label>
-
-                  <label className="full" style={{ borderTop: "1px solid #eee", paddingTop: 8 }}>
-                    Consignee / Site Name
-                    <input value={consignee.name || ""} onChange={updConsignee("name")} />
-                  </label>
-                  <label className="full">
-                    Consignee Site Contact
-                    <input value={consignee.contact || ""} onChange={updConsignee("contact")} />
-                  </label>
-                  <label className="full">
-                    Consignee Address
-                    <textarea rows="2" value={consignee.addr || ""} onChange={updConsignee("addr")} />
-                  </label>
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* Equipment / Line Items */}
-          <div className="card">
+      {subTab === "make" ? (
+        <div className="billing-grid">
+          <div className="billing-form card stack-md">
             <div className="row-between">
-              <h2>
-                {isGlam ? "2. Equipment BOQ Items" : "3. Part A – Equipment BOQ"} ({lines.length} items)
-              </h2>
-              <button className="btn sm" onClick={addCustomLine}>
-                + Custom Row
-              </button>
-            </div>
-
-            <div className="pickrow" style={{ marginBottom: 12 }}>
-              <select value={pick} onChange={(e) => setPick(e.target.value)}>
-                <option value="">Choose item from company catalog…</option>
-                {catalogCategories.map((cat) => (
-                  <optgroup key={cat} label={cat}>
-                    {products
-                      .filter((p) => (p.category || "Other") === cat)
-                      .map((p) => {
-                        const pid = p._id || p.id;
-                        return (
-                          <option key={pid} value={pid}>
-                            {p.code ? p.code + " — " : ""}
-                            {p.name.split("\n")[0]} (₹{p.rate})
-                          </option>
-                        );
-                      })}
-                  </optgroup>
-                ))}
-              </select>
-              <button className="btn primary" disabled={!pick} onClick={addPick}>
-                + Add
-              </button>
-            </div>
-
-            <div className="table-wrap">
-              <table className="grid-tbl">
-                <thead>
-                  <tr>
-                    <th>Description</th>
-                    <th>Category</th>
-                    <th>Unit</th>
-                    <th>Qty</th>
-                    <th>Rate (₹)</th>
-                    <th>GST</th>
-                    <th className="r">Amount</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map((l) => (
-                    <tr key={l.id}>
-                      <td>
-                        <textarea
-                          rows={String(l.name || "").includes("\n") ? 3 : 1}
-                          value={l.name}
-                          onChange={(e) => updLine(l.id, "name", e.target.value)}
-                          placeholder="Item description"
-                          style={{ minWidth: 165, fontSize: 11.5 }}
-                        />
-                        {!isGlam && (
-                          <input
-                            value={l.code || ""}
-                            onChange={(e) => updLine(l.id, "code", e.target.value)}
-                            placeholder="Model No."
-                            style={{ minWidth: 110, marginTop: 3, fontSize: 11 }}
-                          />
-                        )}
-                      </td>
-                      <td>
-                        <input
-                          value={l.category || ""}
-                          onChange={(e) => updLine(l.id, "category", e.target.value)}
-                          style={{ width: 95 }}
-                        />
-                      </td>
-                      <td>
-                        <select
-                          value={l.unit || "Nos"}
-                          onChange={(e) => updLine(l.id, "unit", e.target.value)}
-                          style={{ width: 58 }}
-                        >
-                          {UNITS.map((u) => (
-                            <option key={u}>{u}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={l.qty}
-                          onChange={(e) => updLine(l.id, "qty", e.target.value)}
-                          style={{ width: 48 }}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={l.rate}
-                          onChange={(e) => updLine(l.id, "rate", e.target.value)}
-                          style={{ width: 80 }}
-                        />
-                      </td>
-                      <td>
-                        <select
-                          value={l.gst}
-                          onChange={(e) => updLine(l.id, "gst", e.target.value)}
-                          style={{ width: 56 }}
-                        >
-                          {GST_RATES.map((r) => (
-                            <option key={r} value={r}>
-                              {r}%
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="r bold nowrap">{inr(calcLine(l).gross)}</td>
-                      <td>
-                        <button
-                          className="x"
-                          title="Remove item"
-                          onClick={() => setLines(lines.filter((x) => x.id !== l.id))}
-                        >
-                          ×
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!lines.length && (
-                <p className="hint">No items yet. Pick from catalog or click + Custom Row.</p>
+              <h3>{editingInvoice ? editingInvoice.invoiceNumber : t("billing.newBill")}</h3>
+              {editingInvoice && (
+                <button type="button" className="btn-ghost-sm" onClick={resetForm}>
+                  + {t("billing.newBill")}
+                </button>
               )}
             </div>
-          </div>
 
-          {isGlam ? (
-            <>
-              {/* 3. Terms & Conditions (Glam Sugga) */}
-              <div className="card">
-                <div className="row-between">
-                  <h2>3. Terms &amp; Conditions</h2>
-                  <button className="btn sm" onClick={addTerm}>
-                    + Add Term
+            {isLocked && (
+              <div className="alert-warn">
+                <Lock size={16} /> {t("billing.finalizedLock")}
+              </div>
+            )}
+
+            <label className="field">
+              <span>{t("billing.docType")}</span>
+              <select
+                value={docType}
+                disabled={isLocked}
+                onChange={(e) => setDocType(e.target.value)}
+              >
+                <option value="simple_bill">{t("billing.types.simple_bill")}</option>
+                <option value="gst_invoice">{t("billing.types.gst_invoice")}</option>
+                <option value="quotation">{t("billing.types.quotation")}</option>
+                <option value="purchase_order">{t("billing.types.purchase_order")}</option>
+              </select>
+            </label>
+
+            {/* Step 1: Customer */}
+            <div className="section-box">
+              <div className="row-between">
+                <b>{t("billing.selectCustomer")}</b>
+                {!isLocked && (
+                  <button
+                    type="button"
+                    className="btn-ghost-sm"
+                    onClick={() => setQuickCustOpen(!quickCustOpen)}
+                  >
+                    {t("billing.quickAddCustomer")}
+                  </button>
+                )}
+              </div>
+
+              {quickCustOpen && (
+                <div className="quick-add-box">
+                  <input
+                    placeholder={t("customers.name")}
+                    value={quickCust.name}
+                    onChange={(e) => setQuickCust({ ...quickCust, name: e.target.value })}
+                  />
+                  <input
+                    placeholder={t("customers.phone")}
+                    value={quickCust.phone}
+                    onChange={(e) => setQuickCust({ ...quickCust, phone: e.target.value })}
+                  />
+                  <button type="button" className="btn-primary-sm" onClick={handleQuickAddCustomer}>
+                    {t("common.save")}
                   </button>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  {termsList.map((t, idx) => (
-                    <div key={idx} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <input
-                        value={t}
-                        onChange={(e) => updTerm(idx, e.target.value)}
-                        placeholder={`Term #${idx + 1}`}
-                      />
-                      <button className="x" onClick={() => removeTerm(idx)} title="Remove">
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-                <div className="grid2" style={{ marginTop: 10 }}>
-                  <label>
-                    Total Row Label
-                    <input
-                      value={poMeta.totalLabel || "Total For Equipments"}
-                      onChange={updMeta("totalLabel")}
-                    />
-                  </label>
-                  <label>
-                    GST Row Label
-                    <input
-                      value={poMeta.gstLabel || "GST @ 18%"}
-                      onChange={updMeta("gstLabel")}
-                    />
-                  </label>
-                  <label className="full">
-                    Grand Total Label
-                    <input
-                      value={poMeta.grandTotalLabel || "GRAND TOTAL FOR EQUIPMENTS"}
-                      onChange={updMeta("grandTotalLabel")}
-                    />
-                  </label>
-                </div>
-              </div>
+              )}
 
-              {/* 4. Billing Details & Delivery Address */}
-              <div className="card">
-                <h2>4. Billing Details &amp; Delivery Address</h2>
-                <div className="grid2">
-                  <label className="full">
-                    Billing Title
-                    <input
-                      value={poMeta.billingTitle || buyer.subtitle || buyer.name || ""}
-                      onChange={updMeta("billingTitle")}
-                    />
-                  </label>
-                  <label className="full">
-                    Billing Address
-                    <textarea
-                      rows="2"
-                      value={poMeta.billingAddr || buyer.addr || ""}
-                      onChange={updMeta("billingAddr")}
-                    />
-                  </label>
-                  <label>
-                    Billing GSTIN
-                    <input
-                      value={poMeta.billingGst || buyer.gstin || ""}
-                      onChange={updMeta("billingGst")}
-                    />
-                  </label>
-                  <label>
-                    Billing Mobile
-                    <input
-                      value={poMeta.billingMob || buyer.phone || ""}
-                      onChange={updMeta("billingMob")}
-                    />
-                  </label>
+              <select
+                value={customerId}
+                disabled={isLocked}
+                onChange={(e) => setCustomerId(e.target.value)}
+              >
+                <option value="">{t("billing.walkIn")}</option>
+                {customers.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.name} {c.phone ? `(${c.phone})` : ""}
+                  </option>
+                ))}
+              </select>
 
-                  <label className="full" style={{ borderTop: "1px solid #eee", paddingTop: 8 }}>
-                    Delivery Company / Consignee Name
-                    <input value={consignee.name || ""} onChange={updConsignee("name")} />
-                  </label>
-                  <label className="full">
-                    Delivery Address (multi-line)
-                    <textarea
-                      rows="3"
-                      value={consignee.addr || ""}
-                      onChange={updConsignee("addr")}
-                    />
-                  </label>
-                </div>
-              </div>
-            </>
-          ) : (
-            /* Part B: Installation & Commissioning (4-Page PO) */
-            <div className="card">
-              <h2>4. Part B – Low-Side Installation &amp; Commissioning</h2>
-              <label className="check">
+              {!customerId && (
                 <input
-                  type="checkbox"
-                  checked={!!poMeta.includePartB}
-                  onChange={updMeta("includePartB")}
+                  placeholder="Walk-in customer name (optional)"
+                  disabled={isLocked}
+                  value={walkInName}
+                  onChange={(e) => setWalkInName(e.target.value)}
                 />
-                <b>Include Part B in PO Calculation</b>
-              </label>
-              {poMeta.includePartB && (
-                <div className="grid2" style={{ marginTop: 8 }}>
-                  <label>
-                    Part B Amount (Lump sum, ₹)
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={poMeta.partBAmount || 0}
-                      onChange={updMeta("partBAmount")}
-                    />
-                  </label>
-                  <label>
-                    HSN / SAC
-                    <input value={poMeta.partBHsn || "9954"} onChange={updMeta("partBHsn")} />
-                  </label>
-                  <label className="full">
-                    Scope Description
-                    <textarea
-                      rows="2"
-                      value={poMeta.partBDesc || ""}
-                      onChange={updMeta("partBDesc")}
-                    />
-                  </label>
-                  <label className="full">
-                    Exclusions
-                    <textarea
-                      rows="2"
-                      value={poMeta.partBExcludes || ""}
-                      onChange={updMeta("partBExcludes")}
-                    />
-                  </label>
-                </div>
               )}
             </div>
-          )}
-        </section>
 
-        {/* ================= RIGHT LIVE PDF PREVIEW ================= */}
-        <section className="preview">
-          <div className="preview-top-bar no-print">
-            <span>
-              Live PDF Preview — {isGlam ? "1-Page Equipment BOQ PO" : "4-Page Capital Goods PO"}
-            </span>
-            <span className="badge">{isGlam ? "1 Page A4" : "4 Pages A4"}</span>
+            {/* Step 2: Items with Hindi/English Autosuggest */}
+            <div className="section-box">
+              <b>{t("billing.addItems")}</b>
+              {!isLocked && (
+                <div className="autosuggest-wrap">
+                  <div className="row-gap">
+                    <input
+                      placeholder={t("billing.searchItem")}
+                      value={itemQuery}
+                      onChange={(e) => setItemQuery(e.target.value)}
+                    />
+                    <button type="button" className="btn-secondary-sm" onClick={addCustomItem}>
+                      <Plus size={16} /> Custom
+                    </button>
+                  </div>
+                  {itemQuery.trim() && (
+                    <div className="suggestions-list">
+                      {suggestions.map((p) => (
+                        <button
+                          key={p._id}
+                          type="button"
+                          className="suggestion-item"
+                          onClick={() => addProductItem(p)}
+                        >
+                          <span>
+                            {p.name} {p.nameHindi ? `(${p.nameHindi})` : ""}
+                          </span>
+                          <b>{formatINR(p.rate)}</b>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="items-stack">
+                {items.map((it) => (
+                  <div key={it._key} className="item-card">
+                    <div className="row-between">
+                      <input
+                        className="item-name-input"
+                        disabled={isLocked}
+                        placeholder="Item name"
+                        value={it.name}
+                        onChange={(e) => updItem(it._key, "name", e.target.value)}
+                      />
+                      {!isLocked && (
+                        <button
+                          type="button"
+                          className="btn-icon-danger"
+                          onClick={() => removeItem(it._key)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                    <div className="item-nums-row">
+                      <label>
+                        <small>{t("billing.qty")}</small>
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="any"
+                          disabled={isLocked}
+                          value={it.qty}
+                          onChange={(e) => updItem(it._key, "qty", e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        <small>{t("billing.rate")}</small>
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          disabled={isLocked}
+                          value={it.rateRupees}
+                          onChange={(e) => updItem(it._key, "rateRupees", e.target.value)}
+                        />
+                      </label>
+                      {gstApplies && (
+                        <label>
+                          <small>{t("billing.gst")}</small>
+                          <select
+                            disabled={isLocked}
+                            value={it.gstPercent}
+                            onChange={(e) => updItem(it._key, "gstPercent", Number(e.target.value))}
+                          >
+                            {[0, 5, 12, 18, 28].map((g) => (
+                              <option key={g} value={g}>
+                                {g}%
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                    {!it.productId && !isLocked && (
+                      <label className="check-row-sm">
+                        <input
+                          type="checkbox"
+                          checked={it.saveToProducts}
+                          onChange={(e) => updItem(it._key, "saveToProducts", e.target.checked)}
+                        />
+                        <span>{t("billing.saveToProducts")}</span>
+                      </label>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Step 3: Payment & Save */}
+            <div className="section-box">
+              <div className="row-between">
+                <span>{t("billing.grandTotal")}</span>
+                <b className="total-big">{formatINR(calc.total)}</b>
+              </div>
+              <label className="field">
+                <span>{t("billing.paidNow")}</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  disabled={isLocked}
+                  placeholder="0"
+                  value={paidRupees}
+                  onChange={(e) => setPaidRupees(e.target.value)}
+                />
+              </label>
+              <div className="row-between">
+                <span>{t("billing.balance")}</span>
+                <b>{formatINR(Math.max(0, calc.total - toPaise(paidRupees || 0)))}</b>
+              </div>
+            </div>
+
+            <div className="action-bar">
+              {!isLocked && (
+                <button
+                  type="button"
+                  className="btn-primary-lg"
+                  disabled={saving}
+                  onClick={() => handleSave(false)}
+                >
+                  {saving ? t("common.loading") : t("billing.saveBill")}
+                </button>
+              )}
+              {!isLocked && docType === "gst_invoice" && (
+                <button
+                  type="button"
+                  className="btn-secondary-lg"
+                  disabled={saving}
+                  onClick={() => handleSave(true)}
+                >
+                  <CheckCircle2 size={18} /> {t("billing.finalize")}
+                </button>
+              )}
+              {editingInvoice && !editingInvoice.cancelledAt && (
+                <button type="button" className="btn-danger-sm" onClick={handleCancelInvoice}>
+                  <XCircle size={16} /> {t("billing.cancelBill")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-secondary-lg"
+                onClick={() =>
+                  downloadDocumentPdf(
+                    previewRef.current,
+                    `${previewInvoiceObj.invoiceNumber}.pdf`
+                  )
+                }
+              >
+                <Download size={18} /> {t("billing.downloadPdf")}
+              </button>
+              <button type="button" className="btn-ghost-sm" onClick={() => window.print()}>
+                <Printer size={18} /> {t("billing.print")}
+              </button>
+            </div>
           </div>
-          <div ref={previewRef}>
-            {isGlam ? (
-              <GlamSuggaPreview
-                buyer={buyer}
-                consignee={consignee}
-                poMeta={poMeta}
-                templateConfig={templateConfig}
+
+          <div className="billing-preview" ref={previewRef}>
+            {defaultTemplate?.mode === "overlay" ? (
+              <OverlayBillPreview
+                shop={shop}
+                overlayConfig={defaultTemplate.overlayConfig}
+                invoice={previewInvoiceObj}
                 calc={calc}
               />
             ) : (
-              <InvoicePreview
-                buyer={buyer}
-                vendor={vendor}
-                consignee={consignee}
-                poMeta={poMeta}
-                signatories={signatories}
-                calc={calc}
-              />
+              <BillPreview shop={shop} invoice={previewInvoiceObj} calc={calc} />
             )}
           </div>
-        </section>
-      </div>
-
-      <div className={"toast no-print" + (toast ? " show" : "")}>{toast}</div>
+        </div>
+      ) : (
+        <div className="card stack-md">
+          {invoices.length === 0 ? (
+            <div className="empty-state">{t("billing.noBills")}</div>
+          ) : (
+            <div className="list-cards">
+              {invoices.map((inv) => (
+                <div key={inv._id} className="bill-list-row" onClick={() => loadInvoice(inv)}>
+                  <div>
+                    <div className="row-gap">
+                      <b>{inv.invoiceNumber}</b>
+                      <span className={`badge badge-${inv.status}`}>{inv.status}</span>
+                    </div>
+                    <div className="muted">
+                      {inv.customerSnapshot?.name || "Walk-in"} • {fmtDateIN(inv.date)}
+                    </div>
+                  </div>
+                  <div className="row-gap">
+                    <div style={{ textAlign: "right" }}>
+                      <b>{formatINR(inv.total)}</b>
+                      {inv.balance > 0 && (
+                        <div className="muted">Baaki: {formatINR(inv.balance)}</div>
+                      )}
+                    </div>
+                    {userRole === "owner" && !inv.isFinalized && (
+                      <button
+                        type="button"
+                        className="btn-icon-danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteInvoice(inv._id);
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
